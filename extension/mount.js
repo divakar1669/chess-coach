@@ -12,8 +12,13 @@
   window.addEventListener('message', ({ source, origin: sender, data }) => {
     if (source !== frame.contentWindow || sender !== origin || data?.type !== 'coach-size') return;
     if (!Number.isFinite(data.height)) return;
-    frame.style.height = `${Math.min(420, Math.max(42, data.height))}px`;
-    frame.style.width = data.collapsed ? '166px' : 'min(306px,calc(100vw - 24px))';
+    // Keep controls under the pointer as the PGN field, progress and move list expand.
+    const reviewOpen = data.reviewing && !data.collapsed;
+    frame.style.top = reviewOpen ? 'max(12px, calc(100dvh - 680px))' : 'auto';
+    frame.style.bottom = reviewOpen ? 'auto' : 'max(12px,env(safe-area-inset-bottom))';
+    frame.style.height = `${Math.min(reviewOpen ? 668 : 420, Math.max(42, data.height))}px`;
+    const width = reviewOpen ? 354 : 306;
+    frame.style.width = data.collapsed ? '166px' : `min(${width}px,calc(100vw - 24px))`;
   });
   mount();
   new MutationObserver(mount).observe(document.documentElement, { childList: true, subtree: true });

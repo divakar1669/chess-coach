@@ -88,7 +88,7 @@ function render() {
 function markBoard() {
   if (!current?.fen) return;
   const squares = [];
-  if (!details.hidden && best?.move && level !== 'hidden') {
+  if (!details.hidden && !byId('position-view').hidden && best?.move && level !== 'hidden') {
     squares.push(best.move.slice(0, 2));
     if (level === 'move') squares.push(best.move.slice(2, 4));
   }
@@ -187,8 +187,17 @@ function onEngineMessage(message) {
 
 function resize() {
   if (!site) return;
-  parent.postMessage({ type: 'coach-size', height: Math.ceil(byId('panel').getBoundingClientRect().height), collapsed: details.hidden }, site);
+  parent.postMessage({ type: 'coach-size', height: Math.ceil(byId('panel').getBoundingClientRect().height), collapsed: details.hidden, reviewing: !byId('review-view').hidden }, site);
 }
+function setSection(reviewing) {
+  byId('position-view').hidden = reviewing;
+  byId('review-view').hidden = !reviewing;
+  byId('position-tab').setAttribute('aria-pressed', String(!reviewing));
+  byId('review-tab').setAttribute('aria-pressed', String(reviewing));
+  markBoard(); resize();
+}
+byId('position-tab').onclick = () => setSection(false);
+byId('review-tab').onclick = () => setSection(true);
 function setCollapsed(collapsed) {
   details.hidden = collapsed;
   toggle.textContent = details.hidden ? '+' : '−';

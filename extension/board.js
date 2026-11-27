@@ -85,12 +85,20 @@
     return `position fen ${line[0].beforeFen} moves ${moves.join(' ')}`;
   }
 
+  function hasFinishedGame(game) {
+    if (typeof game?.getPGN !== 'function') return false;
+    try {
+      return ['1-0', '0-1', '1/2-1/2'].includes(game.getResult?.()) &&
+        /^(chess|standard)$/i.test(game.getVariant?.() ?? 'chess');
+    } catch { return false; } // Some Chess.com boards initialize their result after the position.
+  }
+
   window.addEventListener('message', event => {
     const frame = document.getElementById('bot-board-coach');
     if (!frame || event.source !== frame.contentWindow || !event.origin.startsWith('chrome-extension://') ||
         event.origin !== new URL(frame.src).origin) return;
     const request = event.data;
-    if (!['read-board', 'coach-mark', 'play-move'].includes(request?.type)) return;
+    if (!['read-board', 'read-review', 'coach-mark', 'play-move'].includes(request?.type)) return;
     const reply = data => event.source.postMessage(data, event.origin);
     try {
       const { board, fen } = findBoard();
@@ -112,10 +120,15 @@
       }
       const bot = board?.ownerDocument === document && botRoute();
       const ended = bot && game?.isGameOver?.() === true && game?.isAtEndOfLine?.() === true;
+      const reviewAvailable = hasFinishedGame(game);
+      if (request.type === 'read-review') {
+        const pgn = reviewAvailable && request.gameId === gameId ? game.getPGN() : null;
+        return reply({ type: 'review-source', requestId: request.requestId, gameId, pgn });
+      }
       const canPlay = !!fen && bot && !ended && !game.pregame?.get?.() &&
         game.getPlayingAs?.() != null && game.getPlayingAs() === game.getTurn() &&
         game.isAtEndOfLine?.() === true && game.getMode?.().isAllowedToMove?.() === true;
-      if (request.type === 'read-board') return reply({ type: 'position', fen, position, gameId, ended, canPlay, bot });
+      if (request.type === 'read-board') return reply({ type: 'position', fen, position, gameId, ended, canPlay, bot, reviewAvailable });
       if (!fen || gameId !== request.gameId || fen !== request.fen || position !== request.position) return;
       if (request.type === 'coach-mark') {
         if (Array.isArray(request.squares) && request.squares.length <= 2 && request.squares.every(sq => coordinate.test(sq))) {
@@ -133,6 +146,7 @@
       }
       game.move({ ...move, animate: true, userGenerated: true });
     } catch {
+      if (request.type === 'read-review') reply({ type: 'review-source', requestId: request.requestId, gameId, pgn: null });
       if (request.type === 'play-move') reply({ type: 'play-failed', gameId, fen: request.fen });
       if (request.type === 'read-board') reply({ type: 'position', gameId });
     }

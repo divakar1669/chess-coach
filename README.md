@@ -8,13 +8,39 @@ Chess Coach is a desktop Chrome extension for studying positions on Chess.com. I
 
 You need desktop Chrome 111 or later. The extension includes both engines and the piece illustrations. You can install it directly without a build step, API key, or separate chess engine.
 
-1. If you have this repository, use the `extension/` folder. If you only want the extension, download and extract [Board-Coach-1.3.0.zip](Board-Coach-1.3.0.zip).
+1. If you have this repository, use the `extension/` folder. If you only want the extension, download and extract [Board-Coach-1.4.0.zip](Board-Coach-1.4.0.zip).
 2. Open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the folder that directly contains `manifest.json`. Keep that folder in a permanent location so Chrome can load it again.
 3. Open this [completed game after 2. d4](https://www.chess.com/game/live/129688175007?move=3). If the tab was already open, refresh it. Look for **Board Coach** in the lower-right corner.
 4. Click **Piece hint**. The panel shows the piece’s picture, name and square. The board outlines its starting square. Decide where you would move it, then click **Show move** to see the destination and any expected reply.
 5. Step forward one move in the replay. The coach updates to the displayed position. Use **Hide move** to try again on your own, or **−** to collapse the panel and clear its markers.
 
 For practice against a bot, open **Play Computer**. The suggestion is visible by default there. Enable **Auto-play bot** if you want the engine to play your turns. Chess.com prohibits engine assistance during ongoing games against people. [Play Computer](https://www.chess.com/play/computer) · [Fair Play Policy](https://www.chess.com/legal/fair-play)
+
+## Review a finished game
+
+1. Open a completed standard game on Chess.com. In **Board Coach → Game review**, click **Review game**. You can start anywhere in the replay. For a game from another source, expand **Paste a finished PGN**, paste one game with its result, then click **Review game**.
+2. Choose **Quick** (100 ms per position) or **Standard** (350 ms). **Recheck top swings** gives Stockfish 750 ms per position on either side of up to three moves initially graded Inaccuracy, Mistake or Blunder. Grades can change during this pass.
+3. Use the move selector or arrows as soon as the first grade appears. Click **Mistakes & blunders** to jump between flags. **Played** and **Best** show the resulting positions on the panel’s board. The evaluation always describes the played move from White’s perspective. Review runs on your computer and reports total elapsed time.
+
+![Local game review showing 47. Ke2 and Stockfish’s alternative d5 on the preview board](docs/game-review.png)
+
+On an Apple M4 Pro in Chrome, one 56-move game (112 individual moves) took **15.9 seconds in Quick** and **44.1 seconds in Standard**, including the deeper rechecks. Review duration depends mainly on the move count and search setting. The available CPU time affects how far Stockfish can search. [Benchmark game](https://www.chess.com/game/live/129688175007)
+
+### What the grades mean
+
+Board Coach uses Stockfish 18 and an independent scoring formula. It estimates expected points for the player to move as `1 / (1 + exp(-0.00368208 × centipawns))` and converts the following position’s score back to the same player’s perspective. The engine’s first choice gets **Best**. Other moves grade **Excellent**, **Good**, **Inaccuracy**, **Mistake** or **Blunder** at estimated losses of 0, 0.02, 0.05, 0.10 and 0.20 expected points, respectively. Mate and drawn terminal positions are handled explicitly.
+
+**Coach accuracy** is the average of `100 × exp(-4 × loss)` over each side’s reviewed moves. It updates while the review runs. Chess.com uses rating-dependent expected points, additional rules for labels such as Brilliant, and CAPS2 for its accuracy score. Agreement with Chess.com must be measured against graded games. [Chess.com move classifications](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) · [CAPS2](https://support.chess.com/en/articles/8708970-how-is-accuracy-in-analysis-determined)
+
+### Compare against already-reviewed games
+
+Save each game as a PGN beside a `references.json` file. For each game, record **every** ply Chess.com marked Mistake or Blunder. Count individual moves from 1, starting with the first recorded move. For a normal starting position, White’s second move is ply 3. An empty list means you checked the whole review and found zero flags. The following illustrates the file format.
+
+```json
+[{ "pgn": "my-game.pgn", "flaggedPlies": [3, 18] }]
+```
+
+Run `node tools/compare-reviews.mjs path/to/references.json` with Node 18 or later. The tool runs both speeds locally with rechecks enabled. It reports extra and missed flags by ply, **precision** (how many of our flags Chess.com also flagged) and **recall** (how many of Chess.com’s flags we caught). To test a 90% target, check both percentages on a representative set of games held out from tuning. A plain PGN or a game-level accuracy percentage alone cannot supply those reference labels.
 
 ## Engines and search time
 
@@ -40,6 +66,7 @@ Both engines get a **350 ms search budget**. **Search time** shows the actual el
 | [`extension/mount.js`](extension/mount.js) | Places and sizes the coach panel on the page. |
 | [`extension/coach.html`](extension/coach.html) and [`extension/coach.js`](extension/coach.js) | Display suggestions and timing, manage the selected engine, and discard results after the board or engine changes. |
 | [`extension/engines.js`](extension/engines.js) | Lists the bundled engine workers and their search budgets. |
+| [`extension/review.mjs`](extension/review.mjs) and [`extension/review-ui.mjs`](extension/review-ui.mjs) | Parse finished games, evaluate and grade moves, and display the interactive review. |
 
 When Chess.com supplies the move history, the coach sends the engine the starting position and the moves leading to the selected point. Otherwise it sends the displayed position as [Forsyth–Edwards Notation (FEN)](https://www.chessprogramming.org/Forsyth-Edwards_Notation). The extension reads Chess.com’s own board methods, so a website change can affect board detection.
 
@@ -73,6 +100,7 @@ git push -u origin main
 
 ## Third-party credits
 
+- **chess.js 1.4.0** parses PGN, validates standard moves and reconstructs review positions. [BSD-2-Clause license](extension/chess.js/LICENSE) · [Upstream](https://github.com/jhlywa/chess.js/tree/v1.4.0)
 - **Stockfish 18** uses the single-threaded lite build from `stockfish@18.0.0`. [Authors](extension/stockfish/AUTHORS) · [GPLv3 license](extension/stockfish/Copying.txt) · [Corresponding source](https://github.com/nmrugg/stockfish.js/tree/3f5d4d17bee569cbec41d5f6abed23717eb17c01)
 - **Lozza 11** uses the upstream JavaScript release with embedded weights. [License](extension/lozza/LICENCE) · [Upstream release](https://github.com/op12no2/lozza/releases/tag/v11.0)
 - **Chessnut** piece illustrations are by Alexis Luengas, converted to 128 px PNGs for the panel. [Copyright](extension/pieces/COPYRIGHT.txt) · [Apache 2.0 license](extension/pieces/LICENSE.txt) · [Original artwork](https://github.com/LexLuengas/chessnut-pieces/tree/2b8eaf14a31edad7e9deb53b1473e1d4857868a9)
