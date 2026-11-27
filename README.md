@@ -2,6 +2,8 @@
 
 Chess Coach helps you study positions and review finished games on Chess.com. Ask for a piece hint before revealing the engine’s move, or click a blunder on the evaluation graph to replay the position.
 
+I built Chess Coach as a fun side project for learning and bot practice. It isn’t intended for cheating in games against people or for making unauthorized or illegal changes to Chess.com. [Chess.com Fair Play Policy](https://www.chess.com/legal/fair-play)
+
 **[Download Chess Coach 1.6.0](Chess-Coach-1.6.0.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
