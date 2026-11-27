@@ -1,17 +1,18 @@
 import { readGame, reviewBudgets, reviewGame, alternative } from './review.mjs';
+import { whiteEvaluation, moveAtPoint, plotGame, markSelection } from './review-graph.mjs';
 
 const el = id => document.getElementById(id);
 const hostOrigin = location.ancestorOrigins[0];
-const run = el('review-run'), pgn = el('review-pgn'), mode = el('review-mode');
+const run = el('review-run'), graph = el('review-graph'), mode = el('review-mode');
 const verify = el('review-verify'), choices = el('review-moves'), progress = el('review-progress');
-let boardId, available = false, pending, controller, sequence = 0, pageSource = false;
-let rows = [], selected = 0, showBest = false;
+let boardId, available = false, pending, controller, reviewedGameId, sequence = 0;
+let rows = [], selected = 0, total = 0, showBest = false;
 
 function sourceChanged() {
-  const imported = el('import-box').open && pgn.value.trim();
-  el('review-source-note').textContent = imported ? 'Source · Pasted game' : available
-    ? 'Source · Finished game on this board' : 'Open a finished game or paste its PGN below.';
-  run.disabled = !controller && !imported && !available;
+  el('review-source-note').textContent = available
+    ? 'Review this game with Stockfish to see where the advantage changed hands.'
+    : 'Open a completed standard game on Chess.com to review its moves.';
+  run.disabled = !available && !controller;
 }
 
 function cancel() {
@@ -19,21 +20,28 @@ function cancel() {
   pending?.reject(new DOMException('Review cancelled', 'AbortError'));
   controller?.abort();
   controller = null;
-  run.textContent = 'Review game';
-  pgn.disabled = mode.disabled = verify.disabled = false;
+  run.textContent = rows.length ? 'Review again' : 'Review game';
+  mode.disabled = verify.disabled = false;
   progress.hidden = true;
   sourceChanged();
 }
 
-function clearResults() {
+function resetMoves() {
   rows = []; selected = 0; showBest = false;
   choices.replaceChildren();
+}
+
+function clearResults() {
+  resetMoves();
+  total = 0;
+  el('review-intro').hidden = false;
+  run.textContent = 'Review game';
   el('review-results').hidden = true;
 }
 
 function requestGame(id) {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(Error('Could not read the board. Paste the finished PGN instead.')), 5000);
+    const timeout = setTimeout(() => reject(Error('Could not read the game. Refresh the Chess.com replay and try again.')), 5000);
     pending = { id, resolve, reject, timeout };
     parent.postMessage({ type: 'read-review', requestId: id, gameId: boardId }, hostOrigin);
   }).finally(() => {
@@ -45,11 +53,11 @@ window.addEventListener('message', ({ source, origin, data }) => {
   if (source !== parent || origin !== hostOrigin) return;
   if (data?.type === 'review-source' && pending && pending.id === data.requestId) {
     if (data.gameId === boardId && typeof data.pgn === 'string') pending.resolve(data.pgn);
-    else pending.reject(Error('The game changed. Open the finished replay or paste its PGN.'));
+    else pending.reject(Error('The game changed. Open the finished replay and try again.'));
   }
   if (data?.type !== 'position') return;
-  if (pageSource && (boardId !== data.gameId || !data.reviewAvailable)) {
-    cancel(); clearResults(); pageSource = false;
+  if ((controller || rows.length) && (boardId !== data.gameId || !data.reviewAvailable)) {
+    cancel(); clearResults();
     el('review-status').textContent = '';
   }
   if (available !== !!data.reviewAvailable || boardId !== data.gameId) {
@@ -60,7 +68,6 @@ window.addEventListener('message', ({ source, origin, data }) => {
 function notation(move) {
   return `${move.before.split(' ')[5]}${move.color === 'w' ? '.' : '…'} ${move.san}`;
 }
-function flagged(row) { return row.grade === 'Mistake' || row.grade === 'Blunder'; }
 
 function drawBoard(move, label) {
   const board = el('review-board'), cells = document.createDocumentFragment();
@@ -84,15 +91,6 @@ function drawBoard(move, label) {
   board.setAttribute('aria-label', `${label} ${move.san}, ${move.from} to ${move.to}. White at the bottom.`);
 }
 
-function whiteEval(score, whiteToMove) {
-  const value = whiteToMove ? score.value : -score.value;
-  if (score.kind === 'mate') {
-    const whiteWinning = whiteToMove === (score.points === 1);
-    return value === 0 ? `${whiteWinning ? 'White' : 'Black'} mates` : `${whiteWinning ? 'W' : 'B'} mate in ${Math.abs(value)}`;
-  }
-  return `${value > 0 ? '+' : ''}${(value / 100).toFixed(2)}`;
-}
-
 function renderMove() {
   const row = rows[selected];
   if (!row) return;
@@ -101,8 +99,10 @@ function renderMove() {
   el('review-prev').disabled = selected === 0;
   el('review-next').disabled = selected + 1 === rows.length;
   el('review-grade').textContent = row.grade;
-  el('review-grade').dataset.flag = flagged(row);
-  el('review-eval').textContent = `Played · White eval ${whiteEval(row.before, row.move.color === 'w')} → ${whiteEval(row.after, row.move.color === 'b')}${row.verified ? ' · Rechecked' : ''}`;
+  el('review-grade').dataset.grade = row.grade;
+  const score = markSelection(graph, row, selected, total, notation(row.move));
+  el('graph-score').textContent = score;
+  el('review-eval').textContent = `Played eval ${whiteEvaluation(row.before, row.move.color === 'w').text} → ${score}${row.verified ? ' · Rechecked' : ''}`;
   el('review-played').textContent = `Played ${row.move.san}`;
   el('review-best').textContent = best ? `Best ${best.san}` : 'Best unavailable';
   el('review-best').disabled = !best;
@@ -114,6 +114,7 @@ function renderMove() {
 function selectMove(index) {
   if (index < 0 || index >= rows.length) return;
   selected = index; showBest = false; renderMove();
+  parent.postMessage({ type: 'review-jump', gameId: boardId, index, fen: rows[index].move.after }, hostOrigin);
 }
 
 function updateRow(index, row) {
@@ -125,9 +126,14 @@ function updateRow(index, row) {
     const sum = side.reduce((total, r) => total + Math.exp(-4 * r.loss), 0);
     el(id).textContent = side.length ? `${(100 * sum / side.length).toFixed(1)}%` : '—';
   }
-  const count = rows.filter(flagged).length;
-  el('review-flag').textContent = `Mistakes & blunders (${count})${count ? ' ›' : ''}`;
-  el('review-flag').disabled = !count;
+  for (const [grade, button, count] of [['Blunder', 'review-flag', 'blunder-count'], ['Mistake', 'review-mistake', 'mistake-count']]) {
+    const n = rows.filter(r => r.grade === grade).length;
+    el(count).textContent = n;
+    el(button).disabled = !n;
+    el(button).setAttribute('aria-label', `Next ${grade.toLowerCase()} (${n} in game)`);
+  }
+  plotGame(graph, rows, total);
+  el('review-intro').hidden = true;
   el('review-results').hidden = false;
   if (index === selected) renderMove();
   else el('review-next').disabled = selected + 1 >= rows.length;
@@ -137,20 +143,28 @@ run.onclick = async () => {
   if (controller) {
     cancel(); el('review-status').textContent = 'Review cancelled.'; return;
   }
-  const pasted = el('import-box').open ? pgn.value.trim() : '';
-  pageSource = !pasted;
+  reviewedGameId = boardId;
   const id = ++sequence;
   const started = performance.now();
   controller = new AbortController();
-  clearResults();
   run.textContent = 'Cancel review';
-  mode.disabled = verify.disabled = pgn.disabled = true;
+  mode.disabled = verify.disabled = true;
   el('review-status').textContent = 'Reading game…';
   try {
-    const game = readGame(pasted || await requestGame(id));
+    const game = readGame(await requestGame(id));
     if (sequence !== id) return;
     const name = (text, fallback) => text && text !== '?' ? text : fallback;
-    el('review-match').textContent = `${name(game.headers.White, 'White')} – ${name(game.headers.Black, 'Black')} · ${game.result}`;
+    for (const color of ['White', 'Black']) {
+      const player = el(`${color.toLowerCase()}-name`);
+      player.textContent = name(game.headers[color], color);
+      player.title = `${color} · ${player.textContent}`;
+      player.parentElement.setAttribute('aria-label', player.title);
+    }
+    el('review-result').textContent = game.result.replace('1/2-1/2', '½–½').replace('1-0', '1–0').replace('0-1', '0–1');
+    total = game.moves.length;
+    el('graph-start').textContent = `Move ${game.moves[0].before.split(' ')[5]}`;
+    el('graph-end').textContent = `Move ${game.moves.at(-1).before.split(' ')[5]}`;
+    el('review-settings').open = false;
     progress.max = game.moves.length; progress.value = 0; progress.hidden = false;
     el('review-status').textContent = 'Starting Stockfish…';
     const stockfish = engines.find(entry => entry.id === 'stockfish');
@@ -158,6 +172,7 @@ run.onclick = async () => {
       worker: new Worker(stockfish.script), signal: controller.signal,
       budget: reviewBudgets[mode.value], verify: verify.checked,
       onMove(index, row) {
+        if (index === 0 && !row.verified) resetMoves();
         updateRow(index, row);
         if (!row.verified) {
           progress.value = index + 1;
@@ -174,14 +189,31 @@ run.onclick = async () => {
   }
 };
 
+el('review-tab').addEventListener('click', () => {
+  if (available && !controller && reviewedGameId !== boardId) run.click();
+});
+
 el('review-prev').onclick = () => selectMove(selected - 1);
 el('review-next').onclick = () => selectMove(selected + 1);
 choices.onchange = () => selectMove(Number(choices.value));
 el('review-played').onclick = () => { showBest = false; renderMove(); };
 el('review-best').onclick = () => { showBest = true; renderMove(); };
-el('review-flag').onclick = () => {
-  const next = rows.findIndex((row, i) => i > selected && flagged(row));
-  selectMove(next < 0 ? rows.findIndex(flagged) : next);
-};
-el('import-box').ontoggle = pgn.oninput = sourceChanged;
+function jumpToGrade(grade) {
+  const next = rows.findIndex((row, i) => i > selected && row.grade === grade);
+  selectMove(next < 0 ? rows.findIndex(row => row.grade === grade) : next);
+}
+el('review-flag').onclick = () => jumpToGrade('Blunder');
+el('review-mistake').onclick = () => jumpToGrade('Mistake');
+graph.addEventListener('click', event => {
+  const marker = event.target.closest('[data-index]');
+  const bounds = graph.getBoundingClientRect();
+  const index = marker ? Number(marker.dataset.index) : moveAtPoint((event.clientX - bounds.left) / bounds.width, total, rows.length);
+  selectMove(index);
+});
+graph.addEventListener('keydown', event => {
+  const target = { ArrowRight: selected + 1, ArrowUp: selected + 1, ArrowLeft: selected - 1,
+    ArrowDown: selected - 1, Home: 0, End: rows.length - 1 }[event.key];
+  if (target === undefined) return;
+  event.preventDefault(); selectMove(target);
+});
 sourceChanged();

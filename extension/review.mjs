@@ -4,9 +4,9 @@ const finishedResults = ['1-0', '0-1', '1/2-1/2'];
 export const reviewBudgets = { quick: 100, standard: 350 };
 
 export function readGame(pgn) {
-  if (typeof pgn !== 'string' || !pgn.trim()) throw Error('Paste the PGN of one finished game.');
+  if (typeof pgn !== 'string' || !pgn.trim()) throw Error('The board has no finished game to review.');
   const chess = new Chess();
-  try { chess.loadPgn(pgn.trim()); } catch { throw Error('Could not read this PGN. Copy one complete game, including its moves.'); }
+  try { chess.loadPgn(pgn.trim()); } catch { throw Error('Could not read the moves in this game. Open its completed replay and try again.'); }
   const headers = chess.getHeaders();
   if (headers.Variant && !/^(standard|chess|normal)$/i.test(headers.Variant)) throw Error('Choose a standard chess game.');
   const moves = chess.history({ verbose: true });

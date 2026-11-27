@@ -187,7 +187,10 @@ function onEngineMessage(message) {
 
 function resize() {
   if (!site) return;
-  parent.postMessage({ type: 'coach-size', height: Math.ceil(byId('panel').getBoundingClientRect().height), collapsed: details.hidden, reviewing: !byId('review-view').hidden }, site);
+  const panel = byId('panel');
+  const borders = panel.offsetHeight - panel.clientHeight;
+  const height = panel.querySelector('header').offsetHeight + byId('panel-content').offsetHeight + borders;
+  parent.postMessage({ type: 'coach-size', height, collapsed: details.hidden, reviewing: !byId('review-view').hidden }, site);
 }
 function setSection(reviewing) {
   byId('position-view').hidden = reviewing;
@@ -210,7 +213,7 @@ toggle.onclick = () => {
   setCollapsed(preferredCollapsed);
   markBoard();
 };
-new ResizeObserver(resize).observe(byId('panel'));
+new ResizeObserver(resize).observe(byId('panel-content'));
 function readBoard() {
   parent.postMessage({ type: 'read-board' }, site);
   setTimeout(readBoard, current?.fen ? 180 : 800);

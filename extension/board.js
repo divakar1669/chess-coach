@@ -98,7 +98,7 @@
     if (!frame || event.source !== frame.contentWindow || !event.origin.startsWith('chrome-extension://') ||
         event.origin !== new URL(frame.src).origin) return;
     const request = event.data;
-    if (!['read-board', 'read-review', 'coach-mark', 'play-move'].includes(request?.type)) return;
+    if (!['read-board', 'read-review', 'review-jump', 'coach-mark', 'play-move'].includes(request?.type)) return;
     const reply = data => event.source.postMessage(data, event.origin);
     try {
       const { board, fen } = findBoard();
@@ -124,6 +124,16 @@
       if (request.type === 'read-review') {
         const pgn = reviewAvailable && request.gameId === gameId ? game.getPGN() : null;
         return reply({ type: 'review-source', requestId: request.requestId, gameId, pgn });
+      }
+      if (request.type === 'review-jump') {
+        if (!reviewAvailable || request.gameId !== gameId || !Number.isSafeInteger(request.index) || request.index < 0) return;
+        const target = game.getLine?.(0)?.[request.index];
+        // Chess.com may record an en-passant target even when no pawn can capture there.
+        const positionKey = fen => fen?.split(' ').slice(0, 3).join(' ');
+        if (target?.ids?.line === 0 && target.fen && positionKey(target.fen) === positionKey(request.fen)) {
+          game.selectNode?.(target.ids.line, target.ids.move);
+        }
+        return;
       }
       const canPlay = !!fen && bot && !ended && !game.pregame?.get?.() &&
         game.getPlayingAs?.() != null && game.getPlayingAs() === game.getTurn() &&

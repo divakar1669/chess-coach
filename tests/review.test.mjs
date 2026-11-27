@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { whiteEvaluation, moveAtPoint } from '../extension/review-graph.mjs';
 import { alternative, gradeMove, readGame, readScore, reviewGame } from '../extension/review.mjs';
 
 test('PGN main line, resignation and checkmate', () => {
@@ -45,4 +46,22 @@ test('cancelling before engine startup finishes releases the worker', async () =
   controller.abort();
   await assert.rejects(pending, { name: 'AbortError' });
   assert.equal(worker.terminated, true);
+});
+
+test('the graph keeps centipawns and forced mate on White’s scale across turns', () => {
+  const evaluate = (kind, value, whiteToMove) => whiteEvaluation(readScore(`info score ${kind} ${value}`), whiteToMove);
+  assert.deepEqual(evaluate('cp', 84, false), { pawns: -0.84, text: '-0.84' });
+  assert.deepEqual(evaluate('cp', 745, true), { pawns: 7.45, text: '+7.45' });
+  assert.deepEqual(evaluate('mate', -2, false), { pawns: Infinity, text: 'White mate in 2' });
+  assert.deepEqual(evaluate('mate', 0, true), { pawns: -Infinity, text: 'Black mates' });
+  assert.equal(evaluate('cp', 0, false).text, '0.00');
+});
+
+test('the timeline maps clicks to the same moves as partial results arrive', () => {
+  assert.equal(moveAtPoint(0, 7, 1), 0);
+  assert.equal(moveAtPoint(0.5, 7, 2), 1);
+  assert.equal(moveAtPoint(0.5, 7, 6), 3);
+  assert.equal(moveAtPoint(0.5, 7, 7), 3);
+  assert.equal(moveAtPoint(1, 7, 7), 6);
+  assert.equal(moveAtPoint(1, 1, 1), 0);
 });
