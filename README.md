@@ -8,11 +8,11 @@ I built Chess Coach as a fun educational side project for bot practice and post-
 
 ## Fair play and responsible use
 
-Keep engine hints for practice and review. During an ongoing game against another person, play your own moves. You are responsible for using the extension in accordance with Chess.com’s User Agreement, Fair Play Policy, and applicable law. [Chess.com Fair Play Policy](https://www.chess.com/legal/fair-play)
+**Fair play.** Use hints for bot practice and independent study. When playing another person, wait until the game ends before requesting any engine help, even if the coach panel is visible. You are responsible for following Chess.com’s policies and applicable law when you use or share the extension. [Chess.com User Agreement](https://www.chess.com/legal/user-agreement) · [Fair Play Policy](https://www.chess.com/legal/fair-play)
 
-The project is not intended to tamper with Chess.com’s systems, bypass access restrictions, or copy or otherwise misuse anyone’s intellectual property without permission. The bundled engines, libraries, and artwork are subject to their respective licenses. [Third-party credits](#third-party-credits)
+**Intellectual property.** This project is intended for education. It does not authorize anyone to tamper with Chess.com’s systems, bypass access controls, or misappropriate intellectual property. Copy or redistribute third-party code, artwork, or content only when you have the right to do so. The credits identify the licenses for the components bundled here. [Third-party credits](#third-party-credits)
 
-The author provides Chess Coach “as is,” without warranty. To the extent permitted by applicable law, the author disclaims liability for losses or damages arising from use or misuse of the extension.
+**Warranty and liability.** To the extent permitted by applicable law, the author provides Chess Coach “as is,” without warranty, and disclaims liability for claims, losses, or damages arising from its use, misuse, or redistribution. This notice preserves any rights or liabilities that the law does not allow anyone to waive.
 
 ## Will it run on my computer?
 
