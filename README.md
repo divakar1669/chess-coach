@@ -1,15 +1,21 @@
 # Chess Coach
 
-Chess Coach is a desktop Chrome extension for studying positions on Chess.com. Ask which piece to consider, try to find the move yourself, then reveal the engine’s suggestion. Stockfish 18 and Lozza 11 both run on your computer.
+Chess Coach helps you study positions and review finished games on Chess.com. Ask for a piece hint before revealing the engine’s move, or click a blunder on the evaluation graph to replay the position.
+
+**[Download Chess Coach 1.5.0](Chess-Coach-1.5.0.zip?raw=true)** · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+
+## Will it run on my computer?
+
+The same ZIP is designed for **Windows, macOS, and Linux** with **desktop Google Chrome 111 or later**. Stockfish 18 runs as WebAssembly and Lozza 11 runs as JavaScript. Both engines are bundled and run on your computer. You can use the extension without installing Node.js, setting up a server, or getting an API key.
+
+Chess Coach has been tested in Chrome on an Apple Silicon Mac. Native Windows and Linux testing is still pending.
 
 ![Chess Coach showing a bishop recommendation and the measured Stockfish search time](docs/chess-coach.png)
 
 ## Install and try your first hint
 
-You need desktop Chrome 111 or later. The extension includes both engines and the piece illustrations. You can install it directly without a build step, API key, or separate chess engine.
-
-1. If you have this repository, use the `extension/` folder. If you only want the extension, download and extract [Chess-Coach-1.5.0.zip](Chess-Coach-1.5.0.zip).
-2. Open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the folder that directly contains `manifest.json`. Keep that folder in a permanent location so Chrome can load it again.
+1. Extract the downloaded ZIP into a folder you plan to keep. If you cloned this repository, use its `extension/` folder directly.
+2. Open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the folder that directly contains `manifest.json`. Chrome reads from this folder each time it starts.
 3. Open this [completed game after 2. d4](https://www.chess.com/analysis/game/live/129688175007/analysis?move=3). If the tab was already open, refresh it. Look for **Chess Coach** in the lower-right corner.
 4. Click **Piece hint**. The panel shows the piece’s picture, name and square. The board outlines its starting square. Decide where you would move it, then click **Show move** to see the destination and any expected reply.
 5. Step forward one move in the replay. The coach updates to the displayed position. Use **Hide move** to try again on your own, or **−** to collapse the panel and clear its markers.
