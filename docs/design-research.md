@@ -14,6 +14,19 @@ Chess.com’s desktop review introduces the advantage graph and each player’s 
 
 Chess.com calculates its accuracy score with CAPS2. This extension estimates accuracy using its own formula. Label the score **Coach accuracy** so the source of the number stays clear even when both interfaces are visible. [Chess.com accuracy](https://support.chess.com/en/articles/8708970-how-is-accuracy-in-analysis-determined) · [Chess Coach grading formula](../README.md#what-the-grades-mean)
 
+## Auto-play feedback
+
+Auto-play is an educational experiment in connecting a local chess engine to a browser board. A piece can move on screen while the player’s clock keeps running. Version 1.7.2 uses the position and clock together to decide what the panel should show next. [Project purpose and responsible use](../README.md#fair-play-and-responsible-use)
+
+| Panel label | What it means |
+| --- | --- |
+| **Waiting for your turn** | Auto-play is on and waiting for the board to allow the player to move. |
+| **Check the clock** | The visible running clock and the board disagree about whose turn it is. The coach waits. |
+| **Confirming move** | The coach has attempted a move. On a bot board it waits for the position to change. On a live board it also checks that the clock matches the side to move. An immediate opponent reply can put the clock back on the player’s side before the panel updates. |
+| **Move unconfirmed** | The board rejected the attempt or the panel could not confirm it within two seconds. Auto-play switches off. Check the last move in the move list and whose clock is running before moving manually. |
+
+The browser tests simulate a position changing while the original clock keeps running, and an **Abort** button covering the destination square. In the latter case the test checks that Auto-play pauses and the button receives no press. These tests run locally. They cannot establish why a particular Chess.com game ended. [Browser tests](../tests/panel.browser.mjs) · [Move submission](../extension/board.js) · [Panel confirmation logic](../extension/coach.js)
+
 ## Interaction in a small panel
 
 - **Tabs.** Arrow keys can move focus between Position and Game review. Enter or Space activates the focused tab. This lets someone explore the controls without accidentally starting an engine analysis. The W3C tab pattern recommends automatic activation only when switching has no noticeable latency. [Tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/)

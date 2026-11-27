@@ -1,14 +1,14 @@
 # Chess Coach
 
-Chess Coach helps you study positions and review finished games on Chess.com. Ask for a piece hint before revealing the engine’s move, or click a blunder on the evaluation graph to replay the position.
+I built Chess Coach for fun and for educational purposes. I wanted to see how a chess engine chooses a move and learn from the moves I missed. Try a piece hint before revealing the engine’s choice, or click a blunder on the evaluation graph to revisit a finished game.
 
-I built Chess Coach as a fun educational side project for bot practice and post-game study. It runs Stockfish on your device and uses its own scoring formula. Chess Coach is independent and unaffiliated with Chess.com.
+The hints, Auto-play experiment and game review are all part of that learning project. The engines run on your device, and Chess Coach uses its own scoring formula. The project is independent of Chess.com.
 
 ## Fair play and responsible use
 
-**Before using version 1.6.0 on Chess.com.** This extension reads the displayed board, suggests moves, and can submit moves automatically in **Play Computer**. Chess.com’s guidance says browser extensions should avoid engine analysis, move suggestions, and automation. Keep this version disabled on Chess.com unless Chess.com grants a written exception covering those features. [Chess.com’s guidance for browser extensions](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it#h_465d2118a8) · [How the guidance applies to this release](docs/fair-play-research.md)
+**Before using Chess Coach on Chess.com.** This extension reads the displayed board and suggests moves. Version 1.7.2 includes an Auto-play control on computer and live player boards. Chess.com’s guidance says browser extensions should avoid engine analysis, move suggestions, and automation. Keep this version disabled on Chess.com unless Chess.com grants a written exception covering those features. [Chess.com’s guidance for browser extensions](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it#h_465d2118a8) · [Research for version 1.6.0](docs/fair-play-research.md)
 
-**Games against people.** Wait until your game ends before using an engine to analyze any of its positions, including in a separate analysis tab. This applies to Live and Daily games. A piece hint or a blunder check counts as assistance even if you choose the move yourself. Version 1.6.0 does not automatically block manual hints during human games. [Chess.com Fair Play Policy](https://www.chess.com/legal/fair-play)
+**Games against people.** Choose your own moves in Live and Daily games. Wait until your game ends before using an engine to analyze any of its positions, including in a separate analysis tab. A piece hint or a blunder check counts as assistance even if you choose the move yourself. The panel can display these controls during play. [Chess.com Fair Play Policy](https://www.chess.com/legal/fair-play)
 
 **Bot games and site access.** Chess.com exempts games against its own computer bots from the Fair Play Policy. Its browser-extension guidance and its User Agreement still apply, including restrictions on automation and access to site content. [Fair Play Policy](https://www.chess.com/legal/fair-play) · [User Agreement, §§4.C–D](https://www.chess.com/legal/user-agreement)
 
@@ -16,7 +16,7 @@ I built Chess Coach as a fun educational side project for bot practice and post-
 
 **Warranty and liability.** The author provides Chess Coach “as is.” To the extent permitted by applicable law, the author disclaims warranties and liability for losses arising from use, misuse, or redistribution of the software. Any rights or liabilities that cannot legally be waived remain in effect.
 
-**[Download Chess Coach 1.6.0](Chess-Coach-1.6.0.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+**[Download Chess Coach 1.7.2](Chess-Coach-1.7.2.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
 
@@ -40,7 +40,7 @@ Can you find White’s move after **2…c5**? This 21-second replay shows the pi
 
 ### Bot practice
 
-The demo below shows **Play Computer** with suggestions visible. **Auto-play bot** submits the engine’s move on the player’s turn. Read the site-access terms above before using this feature. [Fair play and responsible use](#fair-play-and-responsible-use) · [Play Computer](https://www.chess.com/play/computer)
+In the **Position** tab, **Auto-play my moves** sits below the engine selector. Each new game starts with the checkbox off. In bot practice, selecting it lets the engine play your turns. Clear it to take over. The demo uses the earlier label **Auto-play bot**. [Fair play and responsible use](#fair-play-and-responsible-use) · [Play Computer](https://www.chess.com/play/computer)
 
 ![Twelve-second guest game against Marko. The coach shows a suggestion by default. With Auto-play bot checked, it plays e4, waits for Marko’s reply and plays White’s next move. Clearing the checkbox returns control to the player.](docs/bot-practice.gif)
 
@@ -86,6 +86,7 @@ Both engines get a **350 ms search budget**. **Search time** shows the actual el
 | The panel is missing after installation or an edit | Check that Chess Coach is enabled in `chrome://extensions`. Click **Reload** on its card and refresh the Chess.com tab. |
 | The compact panel says **Waiting for a position** | Open a replay, puzzle, opening or analysis page with an interactive standard chessboard. A static diagram has no position for the extension to read. |
 | The panel follows a different board | On pages with several boards, click the visible board you want to study. |
+| **Confirming move** or **Move unconfirmed** | On a live board, the coach checks that the position advanced and the running clock agrees with the new turn. If it cannot confirm the move within two seconds, it switches Auto-play off. Check the move list. If the move is missing and your clock is running, play it yourself. If the game has already ended, check the result message on Chess.com. [How move confirmation works](docs/design-research.md#auto-play-feedback) |
 
 ## How the extension works
 
@@ -94,7 +95,7 @@ The panel uses the colors of Chess.com’s default dark replay and green board. 
 | File | Purpose |
 | --- | --- |
 | [`extension/manifest.json`](extension/manifest.json) | Declares the Chrome extension and the Chess.com pages where it runs. |
-| [`extension/board.js`](extension/board.js) | Reads the displayed board and move history, draws square markers, and validates bot moves. It can also read interactive boards in same-origin frames. |
+| [`extension/board.js`](extension/board.js) | Reads the displayed board and move history, draws square markers, and checks the player, turn and position before each automatic move. It can also read interactive boards in same-origin frames. |
 | [`extension/mount.js`](extension/mount.js) | Places and sizes the coach panel on the page. |
 | [`extension/coach.html`](extension/coach.html) and [`extension/coach.js`](extension/coach.js) | Display suggestions and timing, manage the selected engine, and discard results after the board or engine changes. |
 | [`extension/engines.js`](extension/engines.js) | Lists the bundled engine workers and their search budgets. |
@@ -133,6 +134,12 @@ To publish the repository yourself, create an empty repository on your Git host.
 git remote add origin YOUR_REMOTE_URL
 git push -u origin main
 ```
+
+## To-do list
+
+- [ ] **Blunder practice** — Let players retry a blunder from the position before the mistake, ask for a piece hint, and compare their attempt with the engine’s move.
+- [ ] **Side-by-side engine comparison** — Show Stockfish and Lozza’s suggested moves and elapsed search times for the same position.
+- [ ] **Faster game review** — Benchmark the time to the first reviewed move and the time to finish the game review, then reduce both.
 
 ## Third-party credits
 

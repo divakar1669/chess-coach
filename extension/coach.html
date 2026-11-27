@@ -31,7 +31,8 @@
           <footer class="engine-settings">
             <label for="engine">Engine<select id="engine"></select></label>
             <div class="timing">Search time<strong id="elapsed">—</strong></div>
-            <label class="check-label" id="auto-label" hidden><input id="auto" type="checkbox">Auto-play bot</label>
+            <label class="check-label" id="auto-label"><input id="auto" type="checkbox" disabled aria-describedby="auto-status">Auto-play my moves</label>
+            <span id="auto-status">Waiting for a game</span>
           </footer>
         </section>
         <section id="review-view" role="tabpanel" aria-labelledby="review-tab" tabindex="0" hidden>
