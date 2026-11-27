@@ -2,7 +2,7 @@
 
 Chess Coach helps you study positions and review finished games on Chess.com. Ask for a piece hint before revealing the engine’s move, or click a blunder on the evaluation graph to replay the position.
 
-**[Download Chess Coach 1.6.0](Chess-Coach-1.6.0.zip?raw=true)** · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+**[Download Chess Coach 1.6.0](Chess-Coach-1.6.0.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
 
@@ -10,7 +10,11 @@ The same ZIP is designed for **Windows, macOS, and Linux** with **desktop Google
 
 Chess Coach has been tested in Chrome on an Apple Silicon Mac. Native Windows and Linux testing is still pending.
 
-<img src="docs/chess-coach.png" width="332" alt="Chess Coach shows the white pawn on d4, its capture on c5 and the measured Stockfish search time.">
+## Watch a hint
+
+Can you find White’s move after **2…c5**? This 21-second replay shows the piece hint first, then reveals the capture and steps forward to Black’s turn. [Still image of the revealed move](docs/chess-coach.png)
+
+![Finished game replay. Piece hint outlines the pawn on d4. Show move marks c5 and displays the expected reply. Stepping forward updates the coach for Black. Hide move clears the hints. Clicking the header collapses and reopens the panel, and Escape collapses it again.](docs/replay-hints.gif)
 
 ## Install and try your first hint
 
@@ -20,7 +24,11 @@ Chess Coach has been tested in Chrome on an Apple Silicon Mac. Native Windows an
 4. Click **Piece hint**. The panel shows the piece’s picture, name and square. The board outlines its starting square. Decide where you would move it, then click **Show move** to see the destination and any expected reply.
 5. Step forward one move in the replay. The coach updates to the displayed position. Use **Hide move** to try again on your own. Click the **Chess Coach** header to collapse or reopen the panel. Pressing **Escape** inside the panel also collapses it.
 
+### Bot practice
+
 For practice against a bot, open **Play Computer**. The suggestion is visible by default there. Enable **Auto-play bot** if you want the engine to play your turns. Chess.com prohibits engine assistance during ongoing games against people. [Play Computer](https://www.chess.com/play/computer) · [Fair Play Policy](https://www.chess.com/legal/fair-play)
+
+![Twelve-second guest game against Marko. The coach shows a suggestion by default. With Auto-play bot checked, it plays e4, waits for Marko’s reply and plays White’s next move. Clearing the checkbox returns control to the player.](docs/bot-practice.gif)
 
 ## Review a finished game
 
