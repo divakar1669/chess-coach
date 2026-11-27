@@ -7,54 +7,66 @@
   <link rel="stylesheet" href="review.css">
 </head>
 <body>
-  <article id="panel">
-    <header class="masthead"><img src="icons/knight-48.png" width="32" height="32" alt=""><strong>Chess Coach</strong><button id="toggle" aria-expanded="false" aria-controls="details" aria-label="Expand coach">+</button></header>
-    <div id="details" hidden><div id="panel-content">
-      <nav class="modes" aria-label="Coach section"><button id="position-tab" aria-controls="position-view" aria-pressed="true">Position</button><button id="review-tab" aria-controls="review-view" aria-pressed="false">Game review</button></nav>
-      <section id="position-view" aria-label="Position">
-        <div class="meta"><span id="disc" hidden></span><span id="turn">Waiting for board</span></div>
-        <div class="recommendation" aria-live="polite" aria-atomic="true">
-          <img id="piece" width="52" height="52" alt="" hidden>
-          <div><h1 id="move">Waiting for a position</h1><p id="context">Open an interactive chessboard to see hints here.</p></div>
-        </div>
-        <div class="actions"><button id="hint" aria-pressed="false" disabled>Piece hint</button><button class="primary" id="reveal" aria-pressed="false" disabled>Show move</button></div>
-        <footer class="engine-settings">
-          <label for="engine">Engine<select id="engine"></select></label>
-          <div class="timing">Search time<strong id="elapsed">—</strong></div>
-          <label id="auto-label" hidden><input id="auto" type="checkbox"> Auto-play bot</label>
-        </footer>
-      </section>
-      <section id="review-view" aria-label="Game review" hidden>
-        <div id="review-intro"><h1>Game review</h1><p id="review-source-note"></p></div>
-        <div id="review-results" hidden>
-          <div class="section-title"><h2>Coach accuracy</h2><span id="review-result" aria-label="Game result"></span></div>
-          <div class="scoreline">
-            <div><span><i class="stone white"></i><span id="white-name">White</span></span><strong id="white-accuracy">—</strong></div>
-            <div><span><i class="stone black"></i><span id="black-name">Black</span></span><strong id="black-accuracy">—</strong></div>
+  <article id="panel" aria-label="Chess Coach">
+    <header class="masthead">
+      <button id="toggle" aria-expanded="false" aria-controls="details" aria-label="Expand Chess Coach">
+        <img src="icons/knight-48.png" width="30" height="30" alt=""><strong>Chess Coach</strong><span class="fold" aria-hidden="true"></span>
+      </button>
+    </header>
+    <div id="details" hidden>
+      <div class="modes" role="tablist" aria-label="Coach section">
+        <button id="position-tab" role="tab" aria-controls="position-view" aria-selected="true">Position</button>
+        <button id="review-tab" role="tab" aria-controls="review-view" aria-selected="false" tabindex="-1">Game review</button>
+      </div>
+      <div id="view-scroll"><div id="panel-content">
+        <section id="position-view" role="tabpanel" aria-labelledby="position-tab" tabindex="0">
+          <div class="position-card">
+            <div class="meta"><span id="disc" class="stone" hidden></span><span id="turn">Waiting for board</span></div>
+            <div class="recommendation" aria-live="polite" aria-atomic="true">
+              <div class="piece-tile" id="piece-tile" hidden><img id="piece" width="48" height="48" alt="" hidden><span id="piece-square" aria-hidden="true"></span></div>
+              <div><h1 id="move">Waiting for a position</h1><p id="context">Open an interactive board on Chess.com.</p></div>
+            </div>
           </div>
-          <div class="evaluation">
-            <div class="section-title"><h2>Evaluation</h2><output id="graph-score" aria-live="off"></output></div>
-            <p id="graph-help">White’s perspective · Select a move on the graph</p>
-            <div class="plot"><div class="eval-scale" aria-hidden="true"><span>+5</span><span>0</span><span>−5</span></div>
-            <svg id="review-graph" viewBox="0 0 400 94" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Game evaluation by move" aria-describedby="graph-help" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1">
-              <path id="graph-area"/><path class="zero-line" d="M0 47H400"/><path id="graph-line"/><g id="graph-flags"></g><line id="graph-cursor" y1="0" y2="94"/><circle id="graph-dot" r="3.8"/>
-            </svg></div>
-            <div class="graph-axis"><span id="graph-start"></span><span id="graph-end"></span></div>
-            <div class="flags"><button id="review-flag" title="Jump to the next blunder"><i class="blunder-mark"></i>Blunders <b id="blunder-count">0</b><span aria-hidden="true">›</span></button><button id="review-mistake" title="Jump to the next mistake"><i class="mistake-mark"></i>Mistakes <b id="mistake-count">0</b><span aria-hidden="true">›</span></button></div>
+          <div class="actions"><button class="primary" id="hint" aria-pressed="false" disabled>Piece hint</button><button id="reveal" aria-pressed="false" disabled>Show move</button></div>
+          <footer class="engine-settings">
+            <label for="engine">Engine<select id="engine"></select></label>
+            <div class="timing">Search time<strong id="elapsed">—</strong></div>
+            <label class="check-label" id="auto-label" hidden><input id="auto" type="checkbox">Auto-play bot</label>
+          </footer>
+        </section>
+        <section id="review-view" role="tabpanel" aria-labelledby="review-tab" tabindex="0" hidden>
+          <div id="review-intro"><h1>Game review</h1><p id="review-source-note"></p></div>
+          <div id="review-results" hidden>
+            <div class="section-title"><h2>Coach accuracy</h2><span id="review-result" aria-label="Game result"></span></div>
+            <div class="scoreline">
+              <div><span><i class="stone"></i><span id="white-name">White</span></span><strong id="white-accuracy">—</strong></div>
+              <div><span><i class="stone black"></i><span id="black-name">Black</span></span><strong id="black-accuracy">—</strong></div>
+            </div>
+            <div class="evaluation">
+              <div class="section-title"><h2>Evaluation</h2><output id="graph-score" aria-label="White evaluation" aria-live="off"></output></div>
+              <p id="graph-help">White’s perspective · Select a move</p>
+              <div class="plot"><div class="eval-scale" aria-hidden="true"><span>+5</span><span>0</span><span>−5</span></div>
+                <svg id="review-graph" viewBox="0 0 400 94" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Game evaluation by move" aria-describedby="graph-help" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1">
+                  <rect id="graph-analyzed" width="0" height="94"/><path id="graph-area"/><path class="zero-line" d="M0 47H400"/><path id="graph-line"/><g id="graph-flags"></g><line id="graph-cursor" y1="0" y2="94"/><circle id="graph-dot" r="4"/>
+                </svg>
+              </div>
+              <div class="graph-axis"><span id="graph-start"></span><span id="graph-end"></span></div>
+              <div class="flags"><button id="review-flag" title="Next blunder"><i class="blunder-mark" aria-hidden="true"></i>Blunders <b id="blunder-count">0</b></button><button id="review-mistake" title="Next mistake"><i class="mistake-mark" aria-hidden="true"></i>Mistakes <b id="mistake-count">0</b></button></div>
+            </div>
+            <div class="move-navigation"><button id="review-prev" aria-label="Previous move"><span class="arrow prev" aria-hidden="true"></span></button><select id="review-moves" aria-label="Choose a reviewed move"></select><button id="review-next" aria-label="Next move"><span class="arrow" aria-hidden="true"></span></button></div>
+            <div class="move-detail"><div id="review-board" role="img"></div><div class="review-notation">
+              <strong id="review-grade"></strong><p id="review-eval"></p>
+              <button id="review-played" aria-pressed="true"><span>Played</span><b></b></button><button id="review-best" aria-pressed="false"><span>Best</span><b></b></button>
+            </div></div>
           </div>
-          <div class="move-navigation"><button id="review-prev" aria-label="Previous move">‹</button><select id="review-moves" aria-label="Choose a reviewed move"></select><button id="review-next" aria-label="Next move">›</button></div>
-          <div class="move-detail"><div id="review-board" role="img"></div><div class="review-notation">
-            <strong id="review-grade"></strong><p id="review-eval"></p>
-            <button id="review-played" aria-pressed="true"></button><button id="review-best" aria-pressed="false"></button>
-          </div></div>
-        </div>
-        <div class="review-controls">
-          <details id="review-settings"><summary>Settings</summary><div class="review-options"><label for="review-mode">Search per position<select id="review-mode"><option value="quick">Quick · 100 ms</option><option value="standard">Standard · 350 ms</option></select></label><label><input id="review-verify" type="checkbox" checked> Recheck top swings</label></div></details>
-          <button id="review-run" class="primary" disabled>Review game</button>
-        </div>
-        <p id="review-status" role="status"></p><progress id="review-progress" aria-label="Moves reviewed" hidden></progress>
-      </section>
-    </div></div>
+          <div class="review-controls">
+            <div class="control-row"><button id="settings-toggle" aria-controls="review-settings" aria-expanded="false">Settings <span class="arrow" aria-hidden="true"></span></button><button id="review-run" class="primary" disabled>Review game</button></div>
+            <div id="review-settings" hidden><label for="review-mode">Search per position<select id="review-mode"><option value="quick">Quick · 100 ms</option><option value="standard">Standard · 350 ms</option></select></label><label class="check-label"><input id="review-verify" type="checkbox" checked>Recheck top swings</label></div>
+          </div>
+          <p id="review-status"></p><span id="review-announcement" class="visually-hidden" role="status"></span><progress id="review-progress" aria-label="Moves reviewed" hidden></progress>
+        </section>
+      </div></div>
+    </div>
   </article>
   <script src="engines.js"></script><script src="coach.js"></script><script type="module" src="review-ui.mjs"></script>
 </body>

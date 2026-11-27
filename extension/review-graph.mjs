@@ -36,6 +36,7 @@ export function plotGame(svg, rows, total) {
     mark.append(title); flags.append(mark);
   }
   const line = `M${points.join(' L')}`;
+  svg.querySelector('#graph-analyzed').setAttribute('width', rows.length === total ? width : x(rows.length - 1, total));
   svg.querySelector('#graph-area').setAttribute('d', `${line} V${height} H${inset} Z`);
   svg.querySelector('#graph-line').setAttribute('d', line);
   svg.querySelector('#graph-flags').replaceChildren(flags);

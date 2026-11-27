@@ -7,11 +7,23 @@ const run = el('review-run'), graph = el('review-graph'), mode = el('review-mode
 const verify = el('review-verify'), choices = el('review-moves'), progress = el('review-progress');
 let boardId, available = false, pending, controller, reviewedGameId, sequence = 0;
 let rows = [], selected = 0, total = 0, showBest = false;
+let replayPly = null, flipped = false;
+
+function reportStatus(text) {
+  el('review-status').textContent = text;
+  el('review-announcement').textContent = text;
+}
+
+function setSettings(open) {
+  el('review-settings').hidden = !open;
+  el('settings-toggle').setAttribute('aria-expanded', String(open));
+}
+el('settings-toggle').onclick = () => setSettings(el('review-settings').hidden);
 
 function sourceChanged() {
   el('review-source-note').textContent = available
-    ? 'Review this game with Stockfish to see where the advantage changed hands.'
-    : 'Open a completed standard game on Chess.com to review its moves.';
+    ? 'Stockfish charts the advantage and marks mistakes for both players.'
+    : 'Open the Analysis board of a finished standard game to review it.';
   run.disabled = !available && !controller;
 }
 
@@ -23,6 +35,8 @@ function cancel() {
   run.textContent = rows.length ? 'Review again' : 'Review game';
   mode.disabled = verify.disabled = false;
   progress.hidden = true;
+  el('review-results').removeAttribute('aria-busy');
+  run.classList.add('primary');
   sourceChanged();
 }
 
@@ -58,11 +72,23 @@ window.addEventListener('message', ({ source, origin, data }) => {
   if (data?.type !== 'position') return;
   if ((controller || rows.length) && (boardId !== data.gameId || !data.reviewAvailable)) {
     cancel(); clearResults();
-    el('review-status').textContent = '';
+    reportStatus('');
+    replayPly = null;
   }
   if (available !== !!data.reviewAvailable || boardId !== data.gameId) {
+    reviewedGameId = undefined;
     boardId = data.gameId; available = !!data.reviewAvailable; sourceChanged();
+    if (available && !el('details').hidden && !el('review-view').hidden) startAvailableReview();
   }
+  const orientationChanged = flipped !== Boolean(data.flipped);
+  flipped = Boolean(data.flipped);
+  if (replayPly !== data.reviewPly) {
+    replayPly = data.reviewPly;
+    if (rows[replayPly] && selected !== replayPly) {
+      selected = replayPly; showBest = false; renderMove(); return;
+    }
+  }
+  if (orientationChanged) renderMove();
 });
 
 function notation(move) {
@@ -88,7 +114,8 @@ function drawBoard(move, label) {
     });
   });
   board.replaceChildren(cells);
-  board.setAttribute('aria-label', `${label} ${move.san}, ${move.from} to ${move.to}. White at the bottom.`);
+  board.classList.toggle('flipped', flipped);
+  board.setAttribute('aria-label', `${label} ${move.san}, ${move.from} to ${move.to}. ${flipped ? 'Black' : 'White'} at the bottom.`);
 }
 
 function renderMove() {
@@ -102,9 +129,10 @@ function renderMove() {
   el('review-grade').dataset.grade = row.grade;
   const score = markSelection(graph, row, selected, total, notation(row.move));
   el('graph-score').textContent = score;
-  el('review-eval').textContent = `Played eval ${whiteEvaluation(row.before, row.move.color === 'w').text} → ${score}${row.verified ? ' · Rechecked' : ''}`;
-  el('review-played').textContent = `Played ${row.move.san}`;
-  el('review-best').textContent = best ? `Best ${best.san}` : 'Best unavailable';
+  el('review-eval').textContent = `${whiteEvaluation(row.before, row.move.color === 'w').text} → ${score}${row.verified ? ' · Rechecked' : ''}`;
+  el('review-played').querySelector('b').textContent = row.move.san;
+  el('review-best').querySelector('b').textContent = best ? best.san : '—';
+  if (!best) showBest = false;
   el('review-best').disabled = !best;
   el('review-played').setAttribute('aria-pressed', String(!showBest));
   el('review-best').setAttribute('aria-pressed', String(showBest));
@@ -135,21 +163,27 @@ function updateRow(index, row) {
   plotGame(graph, rows, total);
   el('review-intro').hidden = true;
   el('review-results').hidden = false;
+  if (!row.verified && index === replayPly && selected !== index) {
+    selected = index; showBest = false;
+  }
   if (index === selected) renderMove();
   else el('review-next').disabled = selected + 1 >= rows.length;
 }
 
 run.onclick = async () => {
   if (controller) {
-    cancel(); el('review-status').textContent = 'Review cancelled.'; return;
+    cancel(); reportStatus('Review cancelled.'); return;
   }
+  if (rows.length) el('review-results').setAttribute('aria-busy', 'true');
   reviewedGameId = boardId;
   const id = ++sequence;
   const started = performance.now();
   controller = new AbortController();
   run.textContent = 'Cancel review';
+  run.classList.remove('primary');
   mode.disabled = verify.disabled = true;
-  el('review-status').textContent = 'Reading game…';
+  setSettings(false);
+  reportStatus('Reading game…');
   try {
     const game = readGame(await requestGame(id));
     if (sequence !== id) return;
@@ -164,15 +198,17 @@ run.onclick = async () => {
     total = game.moves.length;
     el('graph-start').textContent = `Move ${game.moves[0].before.split(' ')[5]}`;
     el('graph-end').textContent = `Move ${game.moves.at(-1).before.split(' ')[5]}`;
-    el('review-settings').open = false;
     progress.max = game.moves.length; progress.value = 0; progress.hidden = false;
-    el('review-status').textContent = 'Starting Stockfish…';
+    reportStatus('Starting Stockfish…');
     const stockfish = engines.find(entry => entry.id === 'stockfish');
     await reviewGame(game, {
       worker: new Worker(stockfish.script), signal: controller.signal,
       budget: reviewBudgets[mode.value], verify: verify.checked,
       onMove(index, row) {
-        if (index === 0 && !row.verified) resetMoves();
+        if (index === 0 && !row.verified) {
+          resetMoves();
+          el('review-results').removeAttribute('aria-busy');
+        }
         updateRow(index, row);
         if (!row.verified) {
           progress.value = index + 1;
@@ -181,16 +217,20 @@ run.onclick = async () => {
       },
       onVerify(n, total) { el('review-status').textContent = `Rechecking swing ${n} of ${total}…`; },
     });
-    el('review-status').textContent = `${rows.length} moves reviewed in ${((performance.now() - started) / 1000).toFixed(1)} s`;
+    reportStatus(`${rows.length} moves reviewed in ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
-    if (sequence === id) el('review-status').textContent = error.message;
+    if (sequence === id) reportStatus(error.message);
   } finally {
     if (sequence === id) cancel();
   }
 };
 
-el('review-tab').addEventListener('click', () => {
+function startAvailableReview() {
   if (available && !controller && reviewedGameId !== boardId) run.click();
+}
+el('review-tab').addEventListener('click', startAvailableReview);
+el('toggle').addEventListener('click', () => {
+  if (!el('details').hidden && !el('review-view').hidden) startAvailableReview();
 });
 
 el('review-prev').onclick = () => selectMove(selected - 1);

@@ -10,7 +10,7 @@
 
   function findBoard() {
     let choice = {}, bestScore = -1;
-    function visit(doc, viewport) {
+    function visit(doc, viewport, offsetX = 0, offsetY = 0) {
       if (!observedDocuments.has(doc)) {
         observedDocuments.add(doc);
         doc.addEventListener('pointerdown', event => {
@@ -27,7 +27,7 @@
         const left = Math.max(viewport.left, r.left), right = Math.min(viewport.right, r.right);
         const top = Math.max(viewport.top, r.top), bottom = Math.min(viewport.bottom, r.bottom);
         if (child) {
-          visit(child, { left: left - r.left, right: right - r.left, top: top - r.top, bottom: bottom - r.top });
+          visit(child, { left: left - r.left, right: right - r.left, top: top - r.top, bottom: bottom - r.top }, offsetX + r.left, offsetY + r.top);
           continue;
         }
         const area = Math.max(0, right - left) * Math.max(0, bottom - top);
@@ -40,7 +40,8 @@
         const placement = fen.split(' ', 1)[0];
         if (!placement.includes('K') || !placement.includes('k')) continue;
         bestScore = score;
-        choice = { board: el, fen };
+        const bounds = area ? { left: Math.floor(offsetX + left), right: Math.ceil(offsetX + right), bottom: Math.ceil(offsetY + bottom) } : null;
+        choice = { board: el, fen, bounds };
       }
     }
     visit(document, { left: 0, top: 0, right: innerWidth, bottom: innerHeight });
@@ -63,8 +64,8 @@
       marker.style.cssText = 'position:absolute;top:0;left:0;width:12.5%;height:12.5%;box-sizing:border-box;pointer-events:none;z-index:9;';
       const ring = document.createElement('span');
       ring.style.cssText = index === 0
-        ? 'position:absolute;inset:4%;border:3px solid #fff5ae;box-shadow:0 0 0 2px #24594c,inset 0 0 0 1px #24594c;border-radius:16%;'
-        : 'position:absolute;inset:22%;border:5px solid #21675a;box-shadow:0 0 0 2px #fff5ae,inset 0 0 0 2px #fff5ae;border-radius:50%;';
+        ? 'position:absolute;inset:4%;border:3px solid #f3ffcf;box-shadow:0 0 0 2px #305730,inset 0 0 0 1px #305730;border-radius:12%;'
+        : 'position:absolute;inset:22%;border:5px solid #305730;box-shadow:0 0 0 2px #f3ffcf,inset 0 0 0 2px #f3ffcf;border-radius:50%;';
       marker.append(ring);
       board.append(marker);
       markers.push(marker);
@@ -101,7 +102,7 @@
     if (!['read-board', 'read-review', 'review-jump', 'coach-mark', 'play-move'].includes(request?.type)) return;
     const reply = data => event.source.postMessage(data, event.origin);
     try {
-      const { board, fen } = findBoard();
+      const { board, fen, bounds } = findBoard();
       const game = board?.game;
       const node = game?.getSelectedNode?.()?.ids;
       const nodeKey = node ? `${node.line}/${node.move}` : '';
@@ -138,7 +139,11 @@
       const canPlay = !!fen && bot && !ended && !game.pregame?.get?.() &&
         game.getPlayingAs?.() != null && game.getPlayingAs() === game.getTurn() &&
         game.isAtEndOfLine?.() === true && game.getMode?.().isAllowedToMove?.() === true;
-      if (request.type === 'read-board') return reply({ type: 'position', fen, position, gameId, ended, canPlay, bot, reviewAvailable });
+      if (request.type === 'read-board') {
+        const reviewPly = reviewAvailable && node?.line === 0 && Number.isSafeInteger(node.move) && node.move >= 0 ? node.move : null;
+        const flipped = board?.classList.contains('flipped') === true;
+        return reply({ type: 'position', fen, position, gameId, ended, canPlay, bot, reviewAvailable, reviewPly, flipped, bounds });
+      }
       if (!fen || gameId !== request.gameId || fen !== request.fen || position !== request.position) return;
       if (request.type === 'coach-mark') {
         if (Array.isArray(request.squares) && request.squares.length <= 2 && request.squares.every(sq => coordinate.test(sq))) {

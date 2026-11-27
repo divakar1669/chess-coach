@@ -14,7 +14,7 @@ try {
   engine = engines.find(entry => entry.id === saved) || engine;
 } catch { /* The chooser also works if browser storage is disabled. */ }
 engineSelect.value = engine.id;
-let worker, preferredCollapsed;
+let worker, preferredCollapsed, boardBounds;
 let ready = false, engineFailed = false, level = 'hidden';
 let current, searching, best, lastGameId, attempted = false, checkPlay, autoplayError = false;
 
@@ -37,11 +37,16 @@ function render() {
   const symbol = showResult ? pieceAt(current.fen, best.move.slice(0, 2)) : undefined;
   const piece = pieces[symbol?.toLowerCase()] || 'Piece';
   picture.hidden = !symbol;
+  const tile = byId('piece-tile');
+  tile.hidden = !symbol;
   if (symbol) {
     const white = symbol === symbol.toUpperCase();
     const src = `pieces/${white ? 'w' : 'b'}${symbol.toUpperCase()}.png`;
     if (picture.getAttribute('src') !== src) picture.src = src;
     picture.alt = `${white ? 'White' : 'Black'} ${piece.toLowerCase()}`;
+    const square = best.move.slice(0, 2);
+    setText('piece-square', square);
+    tile.classList.toggle('dark', (square.charCodeAt(0) - 97 + Number(square[1])) % 2 === 1);
   }
   const running = searching && searching.position === current;
   setText('elapsed', best ? `${Math.round(best.elapsedMs)} ms` : running ? 'Running…' : '—');
@@ -50,10 +55,12 @@ function render() {
   reveal.setAttribute('aria-pressed', String(level === 'move' && usable));
   hint.textContent = level === 'hint' && usable ? 'Hide hint' : 'Piece hint';
   reveal.textContent = level === 'move' && usable ? 'Hide move' : 'Show move';
+  hint.classList.toggle('primary', level !== 'hint');
+  reveal.classList.toggle('primary', level === 'hint');
   byId('auto-label').hidden = !current?.bot;
   auto.disabled = !usable;
   byId('disc').hidden = !current?.fen;
-  let title = 'Waiting for a position', text = 'Open an interactive chessboard to see hints here.';
+  let title = 'Waiting for a position', text = 'Open an interactive board on Chess.com.';
   let turn = 'Waiting for board';
   if (current?.fen) {
     const [, side, , , , number] = current.fen.split(' ');
@@ -65,7 +72,7 @@ function render() {
   } else if (current?.ended || best?.terminal) {
     turn = 'Game over'; title = 'Position complete'; text = 'Step back a move to explore another position.';
   } else if (active && level === 'hidden') {
-    title = 'Your move to find'; text = 'Ask for a piece hint or reveal the full move.';
+    title = 'Find the next move'; text = 'Start with a piece hint, or reveal the move.';
   } else if (active && !best) {
     title = 'Thinking…'; text = 'Searching this position.';
   } else if (active && best) {
@@ -157,6 +164,11 @@ window.addEventListener('message', ({ source, origin, data }) => {
   if (source !== parent || origin !== site) return;
   if (data?.type === 'play-failed' && data.fen === current?.fen && data.gameId === current?.gameId) return pauseAutoplay();
   if (data?.type !== 'position') return;
+  const bounds = data.bounds;
+  if (bounds?.left !== boardBounds?.left || bounds?.right !== boardBounds?.right || bounds?.bottom !== boardBounds?.bottom) {
+    boardBounds = bounds;
+    resize();
+  }
   if (current && current.gameId === data.gameId && current.fen === data.fen &&
       current.position === data.position && current.ended === data.ended && current.bot === data.bot) {
     current.canPlay = data.canPlay; return playIfEnabled();
@@ -185,26 +197,50 @@ function onEngineMessage(message) {
   render(); markBoard(); playIfEnabled();
 }
 
+const tabs = [byId('position-tab'), byId('review-tab')];
+const tablist = document.querySelector('[role=tablist]');
+const scrollport = byId('view-scroll');
+
 function resize() {
   if (!site) return;
   const panel = byId('panel');
   const borders = panel.offsetHeight - panel.clientHeight;
-  const height = panel.querySelector('header').offsetHeight + byId('panel-content').offsetHeight + borders;
-  parent.postMessage({ type: 'coach-size', height, collapsed: details.hidden, reviewing: !byId('review-view').hidden }, site);
+  const pixels = el => el.getBoundingClientRect().height;
+  const height = Math.ceil(pixels(panel.querySelector('header')) + pixels(tablist) + pixels(byId('panel-content')) + borders);
+  parent.postMessage({ type: 'coach-size', height, bounds: boardBounds, collapsed: details.hidden, reviewing: !byId('review-view').hidden }, site);
 }
 function setSection(reviewing) {
   byId('position-view').hidden = reviewing;
   byId('review-view').hidden = !reviewing;
-  byId('position-tab').setAttribute('aria-pressed', String(!reviewing));
-  byId('review-tab').setAttribute('aria-pressed', String(reviewing));
+  for (const [index, tab] of tabs.entries()) {
+    const selected = index === Number(reviewing);
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  scrollport.scrollTop = 0;
   markBoard(); resize();
 }
 byId('position-tab').onclick = () => setSection(false);
 byId('review-tab').onclick = () => setSection(true);
+tablist.onkeydown = event => {
+  if (!tabs.includes(event.target)) return;
+  let next;
+  if (event.key === 'Home') next = tabs[0];
+  else if (event.key === 'End') next = tabs.at(-1);
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') next = tabs[1 - tabs.indexOf(event.target)];
+  else return;
+  event.preventDefault();
+  for (const tab of tabs) tab.tabIndex = tab === next ? 0 : -1;
+  next.focus();
+};
+tablist.onfocusout = event => {
+  if (tablist.contains(event.relatedTarget)) return;
+  for (const tab of tabs) tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+};
 function setCollapsed(collapsed) {
   details.hidden = collapsed;
-  toggle.textContent = details.hidden ? '+' : '−';
-  toggle.setAttribute('aria-label', details.hidden ? 'Expand coach' : 'Collapse coach');
+  toggle.setAttribute('aria-label', details.hidden ? 'Expand Chess Coach' : 'Collapse Chess Coach');
+  toggle.title = toggle.getAttribute('aria-label');
   toggle.setAttribute('aria-expanded', String(!details.hidden));
   resize();
 }
@@ -213,6 +249,11 @@ toggle.onclick = () => {
   setCollapsed(preferredCollapsed);
   markBoard();
 };
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || details.hidden || event.target.matches('select') || event.defaultPrevented) return;
+  toggle.click();
+  toggle.focus();
+});
 new ResizeObserver(resize).observe(byId('panel-content'));
 function readBoard() {
   parent.postMessage({ type: 'read-board' }, site);

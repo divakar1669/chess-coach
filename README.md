@@ -2,7 +2,7 @@
 
 Chess Coach helps you study positions and review finished games on Chess.com. Ask for a piece hint before revealing the engine’s move, or click a blunder on the evaluation graph to replay the position.
 
-**[Download Chess Coach 1.5.0](Chess-Coach-1.5.0.zip?raw=true)** · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+**[Download Chess Coach 1.6.0](Chess-Coach-1.6.0.zip?raw=true)** · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
 
@@ -10,15 +10,15 @@ The same ZIP is designed for **Windows, macOS, and Linux** with **desktop Google
 
 Chess Coach has been tested in Chrome on an Apple Silicon Mac. Native Windows and Linux testing is still pending.
 
-![Chess Coach showing a bishop recommendation and the measured Stockfish search time](docs/chess-coach.png)
+<img src="docs/chess-coach.png" width="332" alt="Chess Coach shows the white pawn on d4, its capture on c5 and the measured Stockfish search time.">
 
 ## Install and try your first hint
 
 1. Extract the downloaded ZIP into a folder you plan to keep. If you cloned this repository, use its `extension/` folder directly.
 2. Open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the folder that directly contains `manifest.json`. Chrome reads from this folder each time it starts.
-3. Open this [completed game after 2. d4](https://www.chess.com/analysis/game/live/129688175007/analysis?move=3). If the tab was already open, refresh it. Look for **Chess Coach** in the lower-right corner.
+3. Open this [completed game after 2. d4](https://www.chess.com/analysis/game/live/129688175007/analysis?move=3). If the tab was already open, refresh it. Look for **Chess Coach** beside the board. The panel prefers the lower-right corner and can dock on the left when there is more room there.
 4. Click **Piece hint**. The panel shows the piece’s picture, name and square. The board outlines its starting square. Decide where you would move it, then click **Show move** to see the destination and any expected reply.
-5. Step forward one move in the replay. The coach updates to the displayed position. Use **Hide move** to try again on your own, or **−** to collapse the panel and clear its markers.
+5. Step forward one move in the replay. The coach updates to the displayed position. Use **Hide move** to try again on your own. Click the **Chess Coach** header to collapse or reopen the panel. Pressing **Escape** inside the panel also collapses it.
 
 For practice against a bot, open **Play Computer**. The suggestion is visible by default there. Enable **Auto-play bot** if you want the engine to play your turns. Chess.com prohibits engine assistance during ongoing games against people. [Play Computer](https://www.chess.com/play/computer) · [Fair Play Policy](https://www.chess.com/legal/fair-play)
 
@@ -27,10 +27,10 @@ For practice against a bot, open **Play Computer**. The suggestion is visible by
 1. Open a completed standard game on Chess.com. If the game page shows only a summary, open its **Analysis** board. Select **Game review** in Chess Coach. The panel expands and starts analyzing the moves from the board. You can open it anywhere in the replay.
 2. Click the **evaluation graph** to visit a move on both the main replay and the coach’s board. The score beside the graph is in pawns from White’s perspective. A positive number favors White, a negative number favors Black, and the dashed line is even. The graph caps its height at ±5 pawns and prints the full score or forced mate for the selected move.
 3. Click a **coral diamond** to visit a blunder or a **gold dot** to visit a mistake. The **Blunders** and **Mistakes** buttons cycle through that grade. You can also focus the graph and use the arrow keys, Home or End, or choose a move by name below the graph.
-4. Compare **Played** and **Best** on the coach’s board. The graph tracks the played game. The two **Coach accuracy** percentages update as Stockfish grades each side’s moves. The footer reports elapsed time.
+4. Compare **Played** and **Best** on the coach’s board. It follows the orientation of the main board. Selecting a reviewed main-line move on Chess.com also updates the graph and move detail. The two **Coach accuracy** percentages update as Stockfish grades each side’s moves. The footer reports elapsed time.
 5. To change search time, open **Settings**, choose **Quick** (100 ms per position) or **Standard** (350 ms), then click **Review again**. **Recheck top swings** gives Stockfish 750 ms per position on either side of up to three suspect moves. Their grades and graph markers can change during that pass.
 
-![Chess Coach showing the game evaluation, selectable blunders, accuracy scores and the reviewed position](docs/game-review.png)
+<img src="docs/game-review.png" width="394" alt="A blunder selected on the evaluation graph, with both players’ accuracy, the replay position and the engine’s alternative.">
 
 On an Apple M4 Pro in Chrome, one 56-move game (112 individual moves) took **15.9 seconds in Quick** and **44.1 seconds in Standard**, including the deeper rechecks. Review duration depends mainly on the move count and search setting. The available CPU time affects how far Stockfish can search. [Benchmark game](https://www.chess.com/game/live/129688175007)
 
@@ -67,6 +67,8 @@ Both engines get a **350 ms search budget**. **Search time** shows the actual el
 
 ## How the extension works
 
+The panel uses the colors of Chess.com’s default dark replay and green board. The design notes record the sampled colors, button contrast and keyboard interactions. [Interface research](docs/design-research.md)
+
 | File | Purpose |
 | --- | --- |
 | [`extension/manifest.json`](extension/manifest.json) | Declares the Chrome extension and the Chess.com pages where it runs. |
@@ -90,6 +92,10 @@ When Chess.com supplies the move history, the coach sends the engine the startin
 3. Reload the extension, refresh the replay and select **My engine**. Try a hint, step forward, and switch back to Stockfish. The illustration and marked squares should follow the displayed position.
 
 The worker exchanges UCI strings via `postMessage`. It responds to `uci` with `uciok` and `isready` with `readyok`. It accepts `position fen <FEN>` with an optional `moves` list. On `go`, it returns a move such as `bestmove g1f3`, optionally followed by `ponder g8f6`. Use `bestmove 0000` when no legal move exists. On `stop`, finish the pending search and send its `bestmove` so the next search can start.
+
+### Test a local change
+
+Run `node --test tests/review.test.mjs` for the grading and timeline checks. To exercise the panel in a browser, install `playwright-core` for development and run `npx playwright-core install chromium`, then `node tests/panel.browser.mjs`. The browser test opens a local replay fixture and runs the packaged Stockfish engine. An optional directory argument lets you test an extracted release, and `CHROME_BIN` can point to an existing Chromium executable that supports unpacked extensions.
 
 ### Package or publish your own copy
 
