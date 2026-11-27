@@ -1,0 +1,78 @@
+# Chess Coach
+
+Chess Coach is a desktop Chrome extension for studying positions on Chess.com. It appears in Chrome and on the board as **Board Coach**. Ask which piece to consider, try to find the move yourself, then reveal the engine’s suggestion. Stockfish 18 and Lozza 11 both run on your computer.
+
+![Board Coach showing a white queen, the move from f7 to g7, and a 5 ms search with Lozza](docs/board-coach.png)
+
+## Install and try your first hint
+
+You need desktop Chrome 111 or later. The extension includes both engines and the piece illustrations. You can install it directly without a build step, API key, or separate chess engine.
+
+1. If you have this repository, use the `extension/` folder. If you only want the extension, download and extract [Board-Coach-1.3.0.zip](Board-Coach-1.3.0.zip).
+2. Open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the folder that directly contains `manifest.json`. Keep that folder in a permanent location so Chrome can load it again.
+3. Open this [completed game after 2. d4](https://www.chess.com/game/live/129688175007?move=3). If the tab was already open, refresh it. Look for **Board Coach** in the lower-right corner.
+4. Click **Piece hint**. The panel shows the piece’s picture, name and square. The board outlines its starting square. Decide where you would move it, then click **Show move** to see the destination and any expected reply.
+5. Step forward one move in the replay. The coach updates to the displayed position. Use **Hide move** to try again on your own, or **−** to collapse the panel and clear its markers.
+
+For practice against a bot, open **Play Computer**. The suggestion is visible by default there. Enable **Auto-play bot** if you want the engine to play your turns. Chess.com prohibits engine assistance during ongoing games against people. [Play Computer](https://www.chess.com/play/computer) · [Fair Play Policy](https://www.chess.com/legal/fair-play)
+
+## Engines and search time
+
+Use the **Engine** dropdown to switch between Stockfish and Lozza. With a hint visible, switching runs the new engine on the same position. Chrome remembers your choice across refreshes when browser storage is available.
+
+Both engines get a **350 ms search budget**. **Search time** shows the actual elapsed time from submitting the position to receiving a move. Board detection and engine startup happen before that measurement. A forced move can return early, and a faster CPU can explore more positions within the same budget. Revealing a move after a piece hint reuses that search.
+
+## If the panel is missing or waiting
+
+| What you see | What to try |
+| --- | --- |
+| Chrome cannot find the manifest | Extract the ZIP first. Open the selected folder and check that `manifest.json` is directly inside it. |
+| The panel is missing after installation or an edit | Check that Board Coach is enabled in `chrome://extensions`. Click **Reload** on its card and refresh the Chess.com tab. |
+| The compact panel says **Waiting for a position** | Open a replay, puzzle, opening or analysis page with an interactive standard chessboard. A static diagram has no position for the extension to read. |
+| The panel follows a different board | On pages with several boards, click the visible board you want to study. |
+
+## How the extension works
+
+| File | Purpose |
+| --- | --- |
+| [`extension/manifest.json`](extension/manifest.json) | Declares the Chrome extension and the Chess.com pages where it runs. |
+| [`extension/board.js`](extension/board.js) | Reads the displayed board and move history, draws square markers, and validates bot moves. It can also read interactive boards in same-origin frames. |
+| [`extension/mount.js`](extension/mount.js) | Places and sizes the coach panel on the page. |
+| [`extension/coach.html`](extension/coach.html) and [`extension/coach.js`](extension/coach.js) | Display suggestions and timing, manage the selected engine, and discard results after the board or engine changes. |
+| [`extension/engines.js`](extension/engines.js) | Lists the bundled engine workers and their search budgets. |
+
+When Chess.com supplies the move history, the coach sends the engine the starting position and the moves leading to the selected point. Otherwise it sends the displayed position as [Forsyth–Edwards Notation (FEN)](https://www.chessprogramming.org/Forsyth-Edwards_Notation). The extension reads Chess.com’s own board methods, so a website change can affect board detection.
+
+### Add an engine
+
+1. Put your browser-compatible engine worker, dependencies and license under `extension/`. A custom algorithm can use a worker wrapper that implements the [Universal Chess Interface (UCI)](https://backscattering.de/chess/uci/).
+2. Add an entry to the `engines` array in `extension/engines.js`. For a worker at `extension/my-engine/worker.js`, use the following entry.
+
+   ```js
+   { id: 'my-engine', name: 'My engine', script: 'my-engine/worker.js', search: 'go movetime 350' }
+   ```
+
+3. Reload the extension, refresh the replay and select **My engine**. Try a hint, step forward, and switch back to Stockfish. The illustration and marked squares should follow the displayed position.
+
+The worker exchanges UCI strings via `postMessage`. It responds to `uci` with `uciok` and `isready` with `readyok`. It accepts `position fen <FEN>` with an optional `moves` list. On `go`, it returns a move such as `bestmove g1f3`, optionally followed by `ponder g8f6`. Use `bestmove 0000` when no legal move exists. On `stop`, finish the pending search and send its `bestmove` so the next search can start.
+
+### Package or publish your own copy
+
+To package a committed version locally, run this command from the repository root. The resulting ZIP contains the extension with `manifest.json` at the top level. Extract it into a new folder and follow the installation steps above to check the package.
+
+```sh
+git archive --format=zip --output=chess-coach-extension.zip HEAD:extension
+```
+
+To publish the repository yourself, create an empty repository on your Git host. When you’re ready, replace `YOUR_REMOTE_URL` with its URL and run these commands from the project root.
+
+```sh
+git remote add origin YOUR_REMOTE_URL
+git push -u origin main
+```
+
+## Third-party credits
+
+- **Stockfish 18** uses the single-threaded lite build from `stockfish@18.0.0`. [Authors](extension/stockfish/AUTHORS) · [GPLv3 license](extension/stockfish/Copying.txt) · [Corresponding source](https://github.com/nmrugg/stockfish.js/tree/3f5d4d17bee569cbec41d5f6abed23717eb17c01)
+- **Lozza 11** uses the upstream JavaScript release with embedded weights. [License](extension/lozza/LICENCE) · [Upstream release](https://github.com/op12no2/lozza/releases/tag/v11.0)
+- **Chessnut** piece illustrations are by Alexis Luengas, converted to 128 px PNGs for the panel. [Copyright](extension/pieces/COPYRIGHT.txt) · [Apache 2.0 license](extension/pieces/LICENSE.txt) · [Original artwork](https://github.com/LexLuengas/chessnut-pieces/tree/2b8eaf14a31edad7e9deb53b1473e1d4857868a9)

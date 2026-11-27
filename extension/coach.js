@@ -1,0 +1,209 @@
+'use strict';
+const site = location.ancestorOrigins[0];
+const byId = id => document.getElementById(id);
+const hint = byId('hint'), reveal = byId('reveal'), auto = byId('auto');
+const toggle = byId('toggle'), details = byId('details');
+const pieces = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+const movePattern = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const engineSelect = byId('engine'), picture = byId('piece');
+const engineKey = 'board-coach.engine';
+for (const engine of engines) engineSelect.add(new Option(engine.name, engine.id));
+let engine = engines[0];
+try {
+  const saved = localStorage.getItem(engineKey);
+  engine = engines.find(entry => entry.id === saved) || engine;
+} catch { /* The chooser also works if browser storage is disabled. */ }
+engineSelect.value = engine.id;
+let worker, preferredCollapsed;
+let ready = false, engineFailed = false, level = 'hidden';
+let current, searching, best, lastGameId, attempted = false, checkPlay, autoplayError = false;
+
+function pieceAt(fen, square) {
+  const rank = fen.split(' ')[0].split('/')[8 - Number(square[1])];
+  const files = rank.replace(/[1-8]/g, n => '.'.repeat(Number(n)));
+  const symbol = files[square.charCodeAt(0) - 97];
+  return symbol !== '.' ? symbol : undefined;
+}
+
+function setText(id, text) {
+  const element = byId(id);
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function render() {
+  const active = current?.fen && !current.ended && !engineFailed;
+  const usable = Boolean(active && !best?.terminal);
+  const showResult = active && level !== 'hidden' && best?.move;
+  const symbol = showResult ? pieceAt(current.fen, best.move.slice(0, 2)) : undefined;
+  const piece = pieces[symbol?.toLowerCase()] || 'Piece';
+  picture.hidden = !symbol;
+  if (symbol) {
+    const white = symbol === symbol.toUpperCase();
+    const src = `pieces/${white ? 'w' : 'b'}${symbol.toUpperCase()}.png`;
+    if (picture.getAttribute('src') !== src) picture.src = src;
+    picture.alt = `${white ? 'White' : 'Black'} ${piece.toLowerCase()}`;
+  }
+  const running = searching && searching.position === current;
+  setText('elapsed', best ? `${Math.round(best.elapsedMs)} ms` : running ? 'Running…' : '—');
+  hint.disabled = reveal.disabled = !usable;
+  hint.setAttribute('aria-pressed', String(level === 'hint' && usable));
+  reveal.setAttribute('aria-pressed', String(level === 'move' && usable));
+  hint.textContent = level === 'hint' && usable ? 'Hide hint' : 'Piece hint';
+  reveal.textContent = level === 'move' && usable ? 'Hide move' : 'Show move';
+  byId('auto-label').hidden = !current?.bot;
+  auto.disabled = !usable;
+  byId('disc').hidden = !current?.fen;
+  let title = 'Waiting for a position', text = 'Open an interactive chessboard to see hints here.';
+  let turn = 'Waiting for board';
+  if (current?.fen) {
+    const [, side, , , , number] = current.fen.split(' ');
+    turn = `${side === 'w' ? 'White' : 'Black'} to move${number ? ` · Move ${number}` : ''}`;
+    byId('disc').classList.toggle('black', side === 'b');
+  }
+  if (engineFailed) {
+    title = 'Engine unavailable'; text = 'Choose another engine or reload the extension.';
+  } else if (current?.ended || best?.terminal) {
+    turn = 'Game over'; title = 'Position complete'; text = 'Step back a move to explore another position.';
+  } else if (active && level === 'hidden') {
+    title = 'Your move to find'; text = 'Ask for a piece hint or reveal the full move.';
+  } else if (active && !best) {
+    title = 'Thinking…'; text = 'Searching this position.';
+  } else if (active && best) {
+    const from = best.move.slice(0, 2), to = best.move.slice(2, 4);
+    if (level === 'hint') {
+      title = `${piece} on ${from}`; text = 'Where would you move it?';
+    } else {
+      const castle = piece === 'King' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2;
+      const capture = pieceAt(current.fen, to) || (piece === 'Pawn' && from[0] !== to[0]);
+      title = castle ? `Castle ${to[0] === 'g' ? 'kingside' : 'queenside'}` : `${piece} ${capture ? 'takes' : 'to'} ${to}`;
+      if (best.move[4]) title += ` = ${best.move[4].toUpperCase()}`;
+      text = `${from} → ${to}`;
+      if (best.reply) text += ` · Expected reply ${best.reply.slice(0, 2)} → ${best.reply.slice(2, 4)}${best.reply[4] ? '=' + best.reply[4].toUpperCase() : ''}`;
+    }
+  }
+  if (autoplayError) text = 'Auto-play paused. Make the move on the board.';
+  setText('turn', turn); setText('move', title); setText('context', text);
+}
+
+function markBoard() {
+  if (!current?.fen) return;
+  const squares = [];
+  if (!details.hidden && best?.move && level !== 'hidden') {
+    squares.push(best.move.slice(0, 2));
+    if (level === 'move') squares.push(best.move.slice(2, 4));
+  }
+  parent.postMessage({ ...current, type: 'coach-mark', squares }, site);
+}
+
+function search() {
+  if (engineFailed || !current?.fen || current.ended || searching || best) return;
+  if (!current.bot && level === 'hidden') return;
+  if (!worker) {
+    try { worker = new Worker(engine.script); } catch { return failEngine(); }
+    worker.onmessage = event => { if (event.currentTarget === worker) onEngineMessage(event.data); };
+    worker.onerror = event => { if (event.currentTarget === worker) failEngine(); };
+    worker.postMessage('uci');
+  }
+  if (!ready) return;
+  searching = { position: current, started: performance.now() };
+  worker.postMessage(current.position);
+  worker.postMessage(engine.search);
+  render();
+}
+
+function resetEngine() {
+  worker?.terminate();
+  worker = undefined;
+  ready = false; searching = null; best = null;
+}
+
+function failEngine() {
+  resetEngine();
+  engineFailed = true; auto.checked = false;
+  render(); markBoard();
+}
+
+engineSelect.onchange = () => {
+  engine = engines.find(entry => entry.id === engineSelect.value);
+  try { localStorage.setItem(engineKey, engine.id); } catch { /* Session-only selection. */ }
+  resetEngine();
+  engineFailed = false;
+  render(); markBoard(); search();
+};
+
+function pauseAutoplay() {
+  clearTimeout(checkPlay); auto.checked = false; autoplayError = true; render();
+}
+
+function playIfEnabled() {
+  if (!auto.checked || !current?.bot || !current.canPlay || !best?.move || attempted) return;
+  attempted = true;
+  parent.postMessage({ ...current, type: 'play-move', move: best.move }, site);
+  checkPlay = setTimeout(pauseAutoplay, 2000);
+}
+
+auto.onchange = () => {
+  clearTimeout(checkPlay); attempted = false; autoplayError = false;
+  playIfEnabled(); render();
+};
+function setLevel(next) {
+  level = level === next ? 'hidden' : next;
+  render(); markBoard(); search();
+}
+hint.onclick = () => setLevel('hint');
+reveal.onclick = () => setLevel('move');
+
+window.addEventListener('message', ({ source, origin, data }) => {
+  if (source !== parent || origin !== site) return;
+  if (data?.type === 'play-failed' && data.fen === current?.fen && data.gameId === current?.gameId) return pauseAutoplay();
+  if (data?.type !== 'position') return;
+  if (current && current.gameId === data.gameId && current.fen === data.fen &&
+      current.position === data.position && current.ended === data.ended && current.bot === data.bot) {
+    current.canPlay = data.canPlay; return playIfEnabled();
+  }
+  if (preferredCollapsed === undefined && Boolean(current?.fen) !== Boolean(data.fen)) setCollapsed(!data.fen);
+  if (lastGameId !== data.gameId) level = data.bot ? 'move' : 'hidden';
+  if (lastGameId !== data.gameId || data.ended || !data.bot || !data.fen) auto.checked = false;
+  lastGameId = data.gameId;
+  clearTimeout(checkPlay); attempted = false; autoplayError = false;
+  if (searching && !searching.stopped) { searching.stopped = true; worker.postMessage('stop'); }
+  best = null; current = data;
+  render(); search();
+});
+
+function onEngineMessage(message) {
+  if (typeof message !== 'string') return;
+  const data = message.trim();
+  if (data === 'uciok') return worker.postMessage('isready');
+  if (data === 'readyok') { ready = true; return search(); }
+  if (!data.startsWith('bestmove ')) return;
+  const evaluated = searching; searching = null;
+  if (!evaluated || evaluated.position !== current || evaluated.stopped) return search();
+  const elapsedMs = performance.now() - evaluated.started;
+  const [, move, ponder, reply] = data.trim().split(/\s+/);
+  best = movePattern.test(move) ? { move, reply: ponder === 'ponder' && movePattern.test(reply) ? reply : null, elapsedMs } : { terminal: true, elapsedMs };
+  render(); markBoard(); playIfEnabled();
+}
+
+function resize() {
+  if (!site) return;
+  parent.postMessage({ type: 'coach-size', height: Math.ceil(byId('panel').getBoundingClientRect().height), collapsed: details.hidden }, site);
+}
+function setCollapsed(collapsed) {
+  details.hidden = collapsed;
+  toggle.textContent = details.hidden ? '+' : '−';
+  toggle.setAttribute('aria-label', details.hidden ? 'Expand coach' : 'Collapse coach');
+  toggle.setAttribute('aria-expanded', String(!details.hidden));
+  resize();
+}
+toggle.onclick = () => {
+  preferredCollapsed = !details.hidden;
+  setCollapsed(preferredCollapsed);
+  markBoard();
+};
+new ResizeObserver(resize).observe(byId('panel'));
+function readBoard() {
+  parent.postMessage({ type: 'read-board' }, site);
+  setTimeout(readBoard, current?.fen ? 180 : 800);
+}
+if (/^https:\/\/(?:[a-z0-9-]+\.)*chess\.com$/i.test(site)) readBoard();
