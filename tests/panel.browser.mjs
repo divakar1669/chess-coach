@@ -49,6 +49,7 @@ test('panel tracks a replay, preserves keyboard focus and fits short windows', a
   await byId('hint').click();
   assert.ok(await byId('auto').isVisible());
   assert.ok(await byId('auto').isDisabled());
+  assert.ok(await byId('move-delay').isHidden());
   await byId('piece').waitFor({ state: 'visible' });
   assert.match(await byId('piece-square').textContent(), /^[a-h][1-8]$/);
   assert.match(await byId('elapsed').textContent(), /^\d+ ms$/);
@@ -80,6 +81,10 @@ test('panel tracks a replay, preserves keyboard focus and fits short windows', a
   }));
   await byId('settings-toggle').click();
   assert.ok(await byId('review-mode').isVisible());
+  const recheck = panel.getByRole('switch', { name: 'Recheck top swings' });
+  assert.ok(await recheck.isChecked());
+  await recheck.press('Space');
+  assert.equal(await recheck.isChecked(), false);
   await byId('review-mode').selectOption('standard');
   await byId('review-run').click();
   await panel.getByRole('button', { name: 'Cancel review' }).click();
@@ -122,6 +127,7 @@ for (const path of ['/game/123', '/game/live/123', '/play/computer']) {
         if (state.decline) return false;
         if (chess.turn() !== state.player) throw Error('Out of turn');
         state.played.push(chess.move(move).san);
+        state.playedAt = performance.timeOrigin + performance.now();
       }
       board.addEventListener('pointerdown', event => {
         const r = board.getBoundingClientRect();
@@ -153,26 +159,81 @@ for (const path of ['/game/123', '/game/live/123', '/play/computer']) {
       };
     });
     const panel = page.frameLocator('#bot-board-coach');
-    const auto = panel.getByRole('checkbox', { name: 'Auto-play my moves' });
-    await auto.check();
+    const auto = panel.getByRole('switch', { name: 'Auto-play my moves', exact: true });
+    const bot = path === '/play/computer';
+    const delay = panel.getByRole('switch', { name: bot ? 'Practice delay 1–7 s' : 'Delay moves 1–7 s', exact: true });
+    const countdown = panel.getByRole('timer', { name: 'Time until Auto-play moves' });
+    const status = panel.locator('#auto-status');
+    const waiting = seconds => status.getByText(bot ? 'Practice delay' : `Move delay · ${seconds} s`, { exact: true });
+    await status.evaluate(el => {
+      new MutationObserver(() => {
+        if (el.textContent.startsWith('Move delay ·')) performance.mark('player-delay-start');
+      }).observe(el, { childList: true });
+    });
+    assert.equal(await delay.isChecked(), false);
+    // Exercise the upper endpoint of the random practice delay on demand.
+    if (bot) await delay.evaluate(() => { Math.random = () => 0.99999; });
+    await panel.locator('#move-delay-name').click();
+    assert.ok(await delay.isChecked());
+    await auto.focus();
+    await auto.press('Space');
+    assert.ok(await auto.isChecked());
     await panel.getByText('Waiting for your turn', { exact: true }).first().waitFor();
+    assert.ok(await countdown.isHidden());
     assert.deepEqual(await page.evaluate(() => matchFixture.played), []);
     await page.evaluate(() => matchFixture.chess.move('e4'));
+    await waiting(1).waitFor();
+    const initial = await countdown.innerText();
+    assert.match(initial, /^[0-7]\.\d s left$/);
+    assert.ok(parseFloat(initial) > (bot ? 6 : 0) && parseFloat(initial) <= (bot ? 7 : 1));
+    await countdown.filter({ hasText: initial }).waitFor({ state: 'hidden' });
+    const remaining = parseFloat(await countdown.innerText({ timeout: 500 }));
+    assert.ok(remaining >= 0 && remaining < parseFloat(initial));
+    await auto.uncheck();
+    assert.ok(await countdown.isHidden());
+    assert.ok(await panel.locator('#delay-range').isVisible());
+    await page.waitForTimeout(bot ? 7200 : 2200);
+    assert.deepEqual(await page.evaluate(() => matchFixture.played), []);
+
+    // Reuse the cached engine result to measure only the selected delay and submission.
+    const started = await auto.evaluate(input => {
+      const now = performance.timeOrigin + performance.now();
+      input.click();
+      return now;
+    });
+    await waiting(1).waitFor();
     await page.waitForFunction(() => matchFixture.played.length === 1);
-    await page.evaluate(() => matchFixture.chess.move(matchFixture.chess.moves()[0]));
-    await page.waitForFunction(() => matchFixture.played.length === 2);
+    assert.ok(await countdown.isHidden());
+    const elapsed = await page.evaluate(() => matchFixture.playedAt) - started;
+    const firstWaitMs = bot ? 7000 : 1000;
+    assert.ok(elapsed >= firstWaitMs - 10 && elapsed < firstWaitMs + 800, `Move took ${elapsed} ms on ${path}`);
+    const subsequentWaits = bot ? [null] : [2, 3, 4, 5, 6, 7, 1];
+    let played = 1;
+    for (const seconds of subsequentWaits) {
+      await page.evaluate(() => matchFixture.chess.move(matchFixture.chess.moves()[0]));
+      await waiting(seconds).waitFor();
+      if (bot) await delay.uncheck();
+      await page.waitForFunction(count => matchFixture.played.length === count, ++played);
+      if (!bot) {
+        const scheduled = await status.evaluate(() => performance.timeOrigin + performance.getEntriesByName('player-delay-start').at(-1).startTime);
+        const duration = await page.evaluate(() => matchFixture.playedAt) - scheduled;
+        assert.ok(duration >= seconds * 1000 - 10 && duration < seconds * 1000 + 800, `${seconds} s delay took ${duration} ms on ${path}`);
+      }
+    }
     await auto.uncheck();
     await page.evaluate(() => matchFixture.chess.move(matchFixture.chess.moves()[0]));
-    await panel.getByText('Black to move · Move 3').waitFor();
-    assert.equal(await page.evaluate(() => matchFixture.played.length), 2);
+    await panel.getByText(`Black to move · Move ${played + 1}`).waitFor();
+    assert.equal(await page.evaluate(() => matchFixture.played.length), played);
 
     // Enable while waiting for a reply, then start another game on the same page and board.
     await page.evaluate(() => matchFixture.chess.move(matchFixture.chess.moves()[0]));
-    await panel.getByText('White to move · Move 4').waitFor();
+    await panel.getByText(`White to move · Move ${played + 2}`).waitFor();
+    await delay.check();
     await auto.check();
     await page.evaluate(() => { matchFixture.id++; matchFixture.chess.reset(); });
-    await panel.getByText('White to move · Move 1').waitFor();
+    await panel.getByText('White to move · Move 1', { exact: true }).waitFor();
     assert.equal(await auto.isChecked(), false);
+    assert.equal(await delay.isChecked(), false);
     await page.evaluate(() => { matchFixture.player = null; });
     await panel.getByText('No active player board').waitFor();
     assert.ok(await auto.isDisabled());
@@ -182,7 +243,7 @@ for (const path of ['/game/123', '/game/live/123', '/play/computer']) {
     await panel.locator('#auto-status').getByText('Game over').waitFor();
     assert.ok(await auto.isDisabled());
     assert.equal(await auto.isChecked(), false);
-    assert.equal(await page.evaluate(() => matchFixture.played.length), 2);
+    assert.equal(await page.evaluate(() => matchFixture.played.length), played);
 
     await page.evaluate(() => {
       matchFixture.id++;
@@ -193,7 +254,7 @@ for (const path of ['/game/123', '/game/live/123', '/play/computer']) {
     await auto.check();
     await panel.locator('#auto-status').getByText('Paused').waitFor();
     assert.equal(await auto.isChecked(), false);
-    assert.equal(await page.evaluate(() => matchFixture.played.length), 2);
+    assert.equal(await page.evaluate(() => matchFixture.played.length), played);
 
     if (path !== '/play/computer') {
       await page.evaluate(() => {
@@ -201,12 +262,16 @@ for (const path of ['/game/123', '/game/live/123', '/play/computer']) {
         matchFixture.decline = false;
         matchFixture.clockOverride = 'w';
       });
+      await status.getByText('Off', { exact: true }).waitFor();
+      await delay.check();
       await auto.check();
+      await waiting(1).waitFor();
+      await delay.uncheck();
       await panel.getByText('Black to move · Move 1').waitFor();
       await panel.locator('#auto-status').getByText('Confirming move').waitFor();
       await panel.getByRole('heading', { name: 'Move unconfirmed' }).waitFor();
       assert.equal(await auto.isChecked(), false);
-      assert.equal(await page.evaluate(() => matchFixture.played.length), 3);
+      assert.equal(await page.evaluate(() => matchFixture.played.length), played + 1);
 
       await page.evaluate(() => {
         matchFixture.id++;
@@ -223,6 +288,32 @@ for (const path of ['/game/123', '/game/live/123', '/play/computer']) {
       await auto.check();
       await panel.getByRole('heading', { name: 'Move unconfirmed' }).waitFor();
       assert.equal(await page.evaluate(() => matchFixture.abortPresses), 0);
+      assert.equal(await page.evaluate(() => matchFixture.played.length), played + 1);
+    } else {
+      // Exercise the lower endpoint for the remaining practice turns.
+      await delay.evaluate(() => { Math.random = () => 0; });
+      await page.evaluate(() => { matchFixture.id++; matchFixture.decline = false; });
+      await status.getByText('Off', { exact: true }).waitFor();
+      await delay.check();
+      await auto.check();
+      await status.getByText('Practice delay', { exact: true }).waitFor();
+      await auto.uncheck();
+      await page.waitForTimeout(1200);
+      assert.equal(await page.evaluate(() => matchFixture.played.length), 2);
+
+      // The search result is cached, so checking Auto-play starts the practice wait immediately.
+      await auto.evaluate(input => { window.practiceStarted = performance.now(); input.click(); });
+      await status.getByText('Practice delay', { exact: true }).waitFor();
+      await page.waitForFunction(() => matchFixture.played.length === 3);
+      const elapsed = await auto.evaluate(() => performance.now() - window.practiceStarted);
+      assert.ok(elapsed >= 990 && elapsed < 1800, `Bot practice move took ${elapsed} ms`);
+
+      await page.evaluate(() => matchFixture.chess.move(matchFixture.chess.moves()[0]));
+      await status.getByText('Practice delay', { exact: true }).waitFor();
+      await page.evaluate(() => { matchFixture.id++; matchFixture.chess.reset(); });
+      await status.getByText('Off', { exact: true }).waitFor();
+      assert.equal(await delay.isChecked(), false);
+      await page.waitForTimeout(1200);
       assert.equal(await page.evaluate(() => matchFixture.played.length), 3);
     }
   });

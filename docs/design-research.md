@@ -21,6 +21,8 @@ Auto-play is an educational experiment in connecting a local chess engine to a b
 | Panel label | What it means |
 | --- | --- |
 | **Waiting for your turn** | Auto-play is on and waiting for the board to allow the player to move. |
+| **Practice delay** | In bot practice, the engine has picked a move. The player has one to seven seconds to study it and can turn off Auto-play to take over. |
+| **Move delay · 1 s through 7 s** | The panel shows the scheduled wait. Each delayed submission advances the cycle. Turning off Auto-play during the wait cancels the move. |
 | **Check the clock** | The visible running clock and the board disagree about whose turn it is. The coach waits. |
 | **Confirming move** | The coach has attempted a move. On a bot board it waits for the position to change. On a live board it also checks that the clock matches the side to move. An immediate opponent reply can put the clock back on the player’s side before the panel updates. |
 | **Move unconfirmed** | The board rejected the attempt or the panel could not confirm it within two seconds. Auto-play switches off. Check the last move in the move list and whose clock is running before moving manually. |

@@ -6,7 +6,7 @@ The hints, Auto-play experiment and game review are all part of that learning pr
 
 ## Fair play and responsible use
 
-**Before using Chess Coach on Chess.com.** This extension reads the displayed board and suggests moves. Version 1.7.2 includes an Auto-play control on computer and live player boards. Chess.com’s guidance says browser extensions should avoid engine analysis, move suggestions, and automation. Keep this version disabled on Chess.com unless Chess.com grants a written exception covering those features. [Chess.com’s guidance for browser extensions](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it#h_465d2118a8) · [Research for version 1.6.0](docs/fair-play-research.md)
+**Before using Chess Coach on Chess.com.** This extension reads the displayed board and suggests moves. It includes an Auto-play control on computer and live player boards. Chess.com’s guidance says browser extensions should avoid engine analysis, move suggestions, and automation. Keep this version disabled on Chess.com unless Chess.com grants a written exception covering those features. [Chess.com’s guidance for browser extensions](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it#h_465d2118a8) · [Research for version 1.6.0](docs/fair-play-research.md)
 
 **Games against people.** Choose your own moves in Live and Daily games. Wait until your game ends before using an engine to analyze any of its positions, including in a separate analysis tab. A piece hint or a blunder check counts as assistance even if you choose the move yourself. The panel can display these controls during play. [Chess.com Fair Play Policy](https://www.chess.com/legal/fair-play)
 
@@ -16,7 +16,7 @@ The hints, Auto-play experiment and game review are all part of that learning pr
 
 **Warranty and liability.** The author provides Chess Coach “as is.” To the extent permitted by applicable law, the author disclaims warranties and liability for losses arising from use, misuse, or redistribution of the software. Any rights or liabilities that cannot legally be waived remain in effect.
 
-**[Download Chess Coach 1.7.2](Chess-Coach-1.7.2.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+**[Download Chess Coach 1.7.8](Chess-Coach-1.7.8.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
 
@@ -40,9 +40,19 @@ Can you find White’s move after **2…c5**? This 21-second replay shows the pi
 
 ### Bot practice
 
-In the **Position** tab, **Auto-play my moves** sits below the engine selector. Each new game starts with the checkbox off. In bot practice, selecting it lets the engine play your turns. Clear it to take over. The demo uses the earlier label **Auto-play bot**. [Fair play and responsible use](#fair-play-and-responsible-use) · [Play Computer](https://www.chess.com/play/computer)
+In the **Position** tab, the **Auto-play my moves** switch sits directly below the hint buttons. Each new game starts with it off. Click anywhere on its row, or focus the switch and press **Space**, to let the engine play your turns. Switch it off to take over. [Fair play and responsible use](#fair-play-and-responsible-use) · [Play Computer](https://www.chess.com/play/computer)
 
-![Twelve-second guest game against Marko. The coach shows a suggestion by default. With Auto-play bot checked, it plays e4, waits for Marko’s reply and plays White’s next move. Clearing the checkbox returns control to the player.](docs/bot-practice.gif)
+For a moment to study each suggestion, switch on **Practice delay** before enabling Auto-play in **Play Computer**. After the engine chooses a move, the panel waits a randomly selected one to seven seconds before playing it. The delay switch shows the time remaining, for example **1.4 s left**. **Search time** measures only the engine’s work. Turning off Auto-play during the pause cancels the pending move.
+
+<img src="docs/position-controls.png" width="332" alt="Chess Coach Position panel showing the Auto-play switch, turn status and Practice delay switch.">
+
+The earlier demo below uses the label **Auto-play bot**.
+
+![Twelve-second guest game against Marko. The coach shows a suggestion by default. With Auto-play bot enabled, it plays e4, waits for Marko’s reply and plays White’s next move. Switching it off returns control to the player.](docs/bot-practice.gif)
+
+### Test player-board timing
+
+On an active player board, switch on **Delay moves** in the **Position** tab, then enable **Auto-play my moves**. After the engine chooses a move, a countdown beside **Delay moves** shows how long you have before it plays. The first delayed move waits one second. Each subsequent delayed move waits one second longer, up to seven seconds, then the cycle starts again at one. **Search time** measures the engine calculation separately. Switch off **Auto-play my moves** during a wait to cancel the move, or switch off **Delay moves** to play it immediately. A new game resets both controls and the sequence.
 
 ## Review a finished game
 

@@ -2,6 +2,9 @@
 const site = location.ancestorOrigins[0];
 const byId = id => document.getElementById(id);
 const hint = byId('hint'), reveal = byId('reveal'), auto = byId('auto');
+const moveDelay = byId('move-delay');
+const maxMoveDelaySeconds = 7;
+byId('delay-range').textContent = `1–${maxMoveDelaySeconds} s`;
 const toggle = byId('toggle'), details = byId('details');
 const pieces = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
 const movePattern = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
@@ -17,6 +20,9 @@ engineSelect.value = engine.id;
 let worker, preferredCollapsed, boardBounds;
 let ready = false, engineFailed = false, level = 'hidden';
 let current, searching, best, lastGameId, attempted = false, pendingMove, checkPlay, autoplayError = false;
+let moveTimer = null;
+let moveDeadline = 0;
+let playerDelaySeconds = 1;
 
 function pieceAt(fen, square) {
   const rank = fen.split(' ')[0].split('/')[8 - Number(square[1])];
@@ -28,6 +34,17 @@ function pieceAt(fen, square) {
 function setText(id, text) {
   const element = byId(id);
   if (element.textContent !== text) element.textContent = text;
+}
+
+function renderMoveCountdown() {
+  const waiting = moveTimer !== null;
+  byId('delay-range').hidden = waiting;
+  byId('move-countdown').hidden = !waiting;
+  if (waiting) {
+    const remainingMs = Math.max(0, moveDeadline - performance.now());
+    const seconds = Math.ceil(remainingMs / 100) / 10;
+    setText('move-countdown', `${seconds.toFixed(1)} s left`);
+  }
 }
 
 function render() {
@@ -58,6 +75,9 @@ function render() {
   hint.classList.toggle('primary', level !== 'hint');
   reveal.classList.toggle('primary', level === 'hint');
   auto.disabled = !pendingMove && (!usable || !current?.autoAvailable || autoplayError);
+  byId('move-delay-label').hidden = !current?.autoAvailable;
+  setText('move-delay-name', current?.bot ? 'Practice delay' : 'Delay moves');
+  renderMoveCountdown();
   const clockMismatch = current?.clockSide && current.clockSide !== current.fen?.split(' ')[1];
   let autoStatus = 'Off';
   if (!current?.fen) autoStatus = 'Waiting for a game';
@@ -65,6 +85,7 @@ function render() {
   else if (engineFailed) autoStatus = 'Engine unavailable';
   else if (autoplayError) autoStatus = 'Paused';
   else if (pendingMove) autoStatus = 'Confirming move';
+  else if (moveTimer !== null) autoStatus = current.bot ? 'Practice delay' : `Move delay · ${playerDelaySeconds} s`;
   else if (!current.autoAvailable) autoStatus = 'No active player board';
   else if (auto.checked) autoStatus = clockMismatch ? 'Check the clock' : current.canPlay ? 'Your turn' : 'Waiting for your turn';
   setText('auto-status', autoStatus);
@@ -106,6 +127,8 @@ function render() {
     title = 'Move unconfirmed'; text = 'Check the move list. If your clock is running, play your move on the board.';
   } else if (auto.checked && clockMismatch) {
     title = 'Check the running clock'; text = 'The board and the clock show different turns. Check the latest move.';
+  } else if (moveTimer !== null && level === 'hidden') {
+    title = 'Your move is ready'; text = 'Turn off Auto-play during the delay to take over.';
   }
   setText('turn', turn); setText('move', title); setText('context', text);
 }
@@ -137,6 +160,7 @@ function search() {
 }
 
 function resetEngine() {
+  cancelMoveDelay();
   worker?.terminate();
   worker = undefined;
   ready = false; searching = null; best = null;
@@ -165,12 +189,37 @@ function pauseAutoplay() {
   clearPendingMove(); auto.checked = false; autoplayError = true; render();
 }
 
-function playIfEnabled() {
-  if (!auto.checked || !current?.canPlay || !best?.move || attempted || pendingMove) return;
+function cancelMoveDelay() {
+  clearTimeout(moveTimer);
+  moveTimer = null;
+}
+
+function submitMove() {
   attempted = true; pendingMove = current;
   parent.postMessage({ ...current, type: 'play-move', move: best.move }, site);
   checkPlay = setTimeout(pauseAutoplay, 2000);
   render();
+}
+
+function playIfEnabled() {
+  if (!auto.checked || !current?.canPlay || !best?.move || attempted || pendingMove || moveTimer !== null) return;
+  if (moveDelay.checked) {
+    const position = current;
+    const delayMs = current.bot
+      ? 1000 + Math.floor(Math.random() * ((maxMoveDelaySeconds - 1) * 1000 + 1))
+      : playerDelaySeconds * 1000;
+    moveDeadline = performance.now() + delayMs;
+    moveTimer = setTimeout(() => {
+      moveTimer = null;
+      if (current === position && current.canPlay && auto.checked && best?.move) {
+        if (!current.bot) playerDelaySeconds = playerDelaySeconds % maxMoveDelaySeconds + 1;
+        submitMove();
+      } else render();
+    }, delayMs);
+    render();
+    return;
+  }
+  submitMove();
 }
 
 function moveConfirmed(before, after) {
@@ -184,9 +233,17 @@ function moveConfirmed(before, after) {
 }
 
 auto.onchange = () => {
-  if (!auto.checked) clearPendingMove();
+  if (!auto.checked) {
+    cancelMoveDelay();
+    clearPendingMove();
+  }
   autoplayError = false;
   search(); playIfEnabled(); render();
+};
+moveDelay.onchange = () => {
+  cancelMoveDelay();
+  playIfEnabled();
+  render();
 };
 function setLevel(next) {
   level = level === next ? 'hidden' : next;
@@ -215,12 +272,18 @@ window.addEventListener('message', ({ source, origin, data }) => {
     if (current.canPlay !== data.canPlay || current.clockSide !== data.clockSide || (hadPendingMove && !pendingMove)) {
       current.canPlay = data.canPlay;
       current.clockSide = data.clockSide;
+      if (!data.canPlay) cancelMoveDelay();
       render(); search();
     }
     return playIfEnabled();
   }
+  cancelMoveDelay();
   if (preferredCollapsed === undefined && Boolean(current?.fen) !== Boolean(data.fen)) setCollapsed(!data.fen);
-  if (lastGameId !== data.gameId) level = data.bot ? 'move' : 'hidden';
+  if (lastGameId !== data.gameId || current?.bot !== data.bot || !data.autoAvailable) moveDelay.checked = false;
+  if (lastGameId !== data.gameId) {
+    level = data.bot ? 'move' : 'hidden';
+    playerDelaySeconds = 1;
+  }
   if (lastGameId !== data.gameId || (!data.autoAvailable && !pendingMove)) auto.checked = false;
   lastGameId = data.gameId;
   attempted = false; autoplayError = false;
@@ -303,6 +366,7 @@ document.addEventListener('keydown', event => {
 });
 new ResizeObserver(resize).observe(byId('panel-content'));
 function readBoard() {
+  if (moveTimer !== null) renderMoveCountdown();
   parent.postMessage({ type: 'read-board' }, site);
   setTimeout(readBoard, current?.fen ? 180 : 800);
 }

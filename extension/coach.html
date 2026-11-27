@@ -28,11 +28,20 @@
             </div>
           </div>
           <div class="actions"><button class="primary" id="hint" aria-pressed="false" disabled>Piece hint</button><button id="reveal" aria-pressed="false" disabled>Show move</button></div>
+          <div class="play-settings">
+            <label class="switch-row" id="auto-label" for="auto">
+              <span class="switch-copy"><span id="auto-name">Auto-play my moves</span><span class="setting-status" id="auto-status">Waiting for a game</span></span>
+              <input class="switch" id="auto" type="checkbox" role="switch" aria-labelledby="auto-name" aria-describedby="auto-status" disabled>
+            </label>
+            <label class="switch-row" id="move-delay-label" for="move-delay" hidden>
+              <span id="move-delay-name">Delay moves</span><span class="duration" id="delay-range"></span>
+              <span class="duration" id="move-countdown" role="timer" aria-label="Time until Auto-play moves" hidden></span>
+              <input class="switch" id="move-delay" type="checkbox" role="switch" aria-labelledby="move-delay-name delay-range">
+            </label>
+          </div>
           <footer class="engine-settings">
             <label for="engine">Engine<select id="engine"></select></label>
             <div class="timing">Search time<strong id="elapsed">—</strong></div>
-            <label class="check-label" id="auto-label"><input id="auto" type="checkbox" disabled aria-describedby="auto-status">Auto-play my moves</label>
-            <span id="auto-status">Waiting for a game</span>
           </footer>
         </section>
         <section id="review-view" role="tabpanel" aria-labelledby="review-tab" tabindex="0" hidden>
@@ -62,7 +71,7 @@
           </div>
           <div class="review-controls">
             <div class="control-row"><button id="settings-toggle" aria-controls="review-settings" aria-expanded="false">Settings <span class="arrow" aria-hidden="true"></span></button><button id="review-run" class="primary" disabled>Review game</button></div>
-            <div id="review-settings" hidden><label for="review-mode">Search per position<select id="review-mode"><option value="quick">Quick · 100 ms</option><option value="standard">Standard · 350 ms</option></select></label><label class="check-label"><input id="review-verify" type="checkbox" checked>Recheck top swings</label></div>
+            <div id="review-settings" hidden><label for="review-mode">Search per position<select id="review-mode"><option value="quick">Quick · 100 ms</option><option value="standard">Standard · 350 ms</option></select></label><label class="switch-row" for="review-verify">Recheck top swings<input class="switch" id="review-verify" type="checkbox" role="switch" checked></label></div>
           </div>
           <p id="review-status"></p><span id="review-announcement" class="visually-hidden" role="status"></span><progress id="review-progress" aria-label="Moves reviewed" hidden></progress>
         </section>
