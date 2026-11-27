@@ -2,17 +2,21 @@
 
 Chess Coach helps you study positions and review finished games on Chess.com. Ask for a piece hint before revealing the engine’s move, or click a blunder on the evaluation graph to replay the position.
 
-I built Chess Coach as a fun educational side project for bot practice and post-game study. Chess Coach is unofficial and independent of Chess.com. Its Game Review runs Stockfish on your device and uses its own scoring formula.
-
-**[Download Chess Coach 1.6.0](Chess-Coach-1.6.0.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+I built Chess Coach as a fun educational side project for bot practice and post-game study. It runs Stockfish on your device and uses its own scoring formula. Chess Coach is independent and unaffiliated with Chess.com.
 
 ## Fair play and responsible use
 
-**Fair play.** Use hints for bot practice and independent study. When playing another person, wait until the game ends before requesting any engine help, even if the coach panel is visible. You are responsible for following Chess.com’s policies and applicable law when you use or share the extension. [Chess.com User Agreement](https://www.chess.com/legal/user-agreement) · [Fair Play Policy](https://www.chess.com/legal/fair-play)
+**Before using version 1.6.0 on Chess.com.** This extension reads the displayed board, suggests moves, and can submit moves automatically in **Play Computer**. Chess.com’s guidance says browser extensions should avoid engine analysis, move suggestions, and automation. Keep this version disabled on Chess.com unless Chess.com grants a written exception covering those features. [Chess.com’s guidance for browser extensions](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it#h_465d2118a8) · [How the guidance applies to this release](docs/fair-play-research.md)
 
-**Intellectual property.** This project is intended for education. It does not authorize anyone to tamper with Chess.com’s systems, bypass access controls, or misappropriate intellectual property. Copy or redistribute third-party code, artwork, or content only when you have the right to do so. The credits identify the licenses for the components bundled here. [Third-party credits](#third-party-credits)
+**Games against people.** Wait until your game ends before using an engine to analyze any of its positions, including in a separate analysis tab. This applies to Live and Daily games. A piece hint or a blunder check counts as assistance even if you choose the move yourself. Version 1.6.0 does not automatically block manual hints during human games. [Chess.com Fair Play Policy](https://www.chess.com/legal/fair-play)
 
-**Warranty and liability.** To the extent permitted by applicable law, the author provides Chess Coach “as is,” without warranty, and disclaims liability for claims, losses, or damages arising from its use, misuse, or redistribution. This notice preserves any rights or liabilities that the law does not allow anyone to waive.
+**Bot games and site access.** Chess.com exempts games against its own computer bots from the Fair Play Policy. Its browser-extension guidance and its User Agreement still apply, including restrictions on automation and access to site content. [Fair Play Policy](https://www.chess.com/legal/fair-play) · [User Agreement, §§4.C–D](https://www.chess.com/legal/user-agreement)
+
+**Intellectual property.** Respect applicable law and the rights of Chess.com and other creators. This project grants no permission to tamper with Chess.com, bypass access controls, or copy or redistribute anyone else’s code, artwork, or content without the necessary rights. The bundled components retain their respective licenses. [Third-party credits](#third-party-credits)
+
+**Warranty and liability.** The author provides Chess Coach “as is.” To the extent permitted by applicable law, the author disclaims warranties and liability for losses arising from use, misuse, or redistribution of the software. Any rights or liabilities that cannot legally be waived remain in effect.
+
+**[Download Chess Coach 1.6.0](Chess-Coach-1.6.0.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
 
@@ -36,7 +40,7 @@ Can you find White’s move after **2…c5**? This 21-second replay shows the pi
 
 ### Bot practice
 
-For practice against a bot, open **Play Computer**. The suggestion is visible by default there. Enable **Auto-play bot** if you want the engine to play your turns. Chess.com prohibits engine assistance during ongoing games against people. [Play Computer](https://www.chess.com/play/computer) · [Fair Play Policy](https://www.chess.com/legal/fair-play)
+The demo below shows **Play Computer** with suggestions visible. **Auto-play bot** submits the engine’s move on the player’s turn. Read the site-access terms above before using this feature. [Fair play and responsible use](#fair-play-and-responsible-use) · [Play Computer](https://www.chess.com/play/computer)
 
 ![Twelve-second guest game against Marko. The coach shows a suggestion by default. With Auto-play bot checked, it plays e4, waits for Marko’s reply and plays White’s next move. Clearing the checkbox returns control to the player.](docs/bot-practice.gif)
 
