@@ -16,7 +16,7 @@ The hints, Auto-play experiment and game review are all part of that learning pr
 
 **Warranty and liability.** The author provides Chess Coach “as is.” To the extent permitted by applicable law, the author disclaims warranties and liability for losses arising from use, misuse, or redistribution of the software. Any rights or liabilities that cannot legally be waived remain in effect.
 
-**[Download Chess Coach 1.8.0](Chess-Coach-1.8.0.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+**[Download Chess Coach 1.8.0](Chess-Coach-1.8.0.zip?raw=true)** · [Watch hints and Adaptive Stockfish](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
 
@@ -26,9 +26,9 @@ Chess Coach has been tested in Chrome on an Apple Silicon Mac. Native Windows an
 
 ## Watch a hint
 
-Can you find White’s move after **2…c5**? This 21-second replay shows the piece hint first, then reveals the capture and steps forward to Black’s turn. [Still image of the revealed move](docs/chess-coach.png)
+Can you find White’s move after **2…c5**? This 21-second replay shows the piece hint and the capture. Watch the **Engine target** when **Adaptive Stockfish** is selected. On White’s turn, Black’s 3282 rating puts the target at Stockfish’s 3190 limit. After White captures, the target changes to White’s 3015 rating. [Still image of the move and ratings](docs/chess-coach.png)
 
-![Finished game replay. Piece hint outlines the pawn on d4. Show move marks c5 and displays the expected reply. Stepping forward updates the coach for Black. Hide move clears the hints. Clicking the header collapses and reopens the panel, and Escape collapses it again.](docs/replay-hints.gif)
+![Chess Coach 1.8.0 replay. Piece hint outlines d4 and Show move marks the capture on c5. Selecting Adaptive Stockfish shows both ratings. Advancing the replay changes the engine target from 3190 to 3015. Hide move clears the hints, and the header and Escape fold the panel.](docs/replay-hints.gif)
 
 ## Install and try your first hint
 
@@ -44,11 +44,9 @@ In the **Position** tab, the **Auto-play my moves** switch sits directly below t
 
 For a moment to study each suggestion, switch on **Practice delay** before enabling Auto-play in **Play Computer**. After the engine chooses a move, the panel waits a randomly selected one to seven seconds before playing it. The delay switch shows the time remaining, for example **1.4 s left**. **Search time** measures only the engine’s work. Turning off Auto-play during the pause cancels the pending move.
 
-<img src="docs/position-controls.png" width="332" alt="Chess Coach Position panel showing the Auto-play switch, turn status and Practice delay switch.">
+The 15-second demo shows the countdown before White plays **e4**. After the bot replies **…c6**, switching off Auto-play during the next countdown leaves White’s move to you. [Still image of the countdown](docs/position-controls.png)
 
-The earlier demo below uses the label **Auto-play bot**.
-
-![Twelve-second guest game against Marko. The coach shows a suggestion by default. With Auto-play bot enabled, it plays e4, waits for Marko’s reply and plays White’s next move. Switching it off returns control to the player.](docs/bot-practice.gif)
+![Chess Coach 1.8.0 bot practice. Practice delay and Auto-play my moves are switched on. The countdown runs, White plays e4, and the bot replies c6. Switching Auto-play off cancels the next move while its suggestion stays visible.](docs/bot-practice.gif)
 
 ### Test player-board timing
 
