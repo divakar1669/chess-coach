@@ -16,7 +16,7 @@ The hints, Auto-play experiment and game review are all part of that learning pr
 
 **Warranty and liability.** The author provides Chess Coach “as is.” To the extent permitted by applicable law, the author disclaims warranties and liability for losses arising from use, misuse, or redistribution of the software. Any rights or liabilities that cannot legally be waived remain in effect.
 
-**[Download Chess Coach 1.7.8](Chess-Coach-1.7.8.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+**[Download Chess Coach 1.8.0](Chess-Coach-1.8.0.zip?raw=true)** · [Watch a hint](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
 
@@ -84,9 +84,13 @@ Run `node tools/compare-reviews.mjs path/to/references.json` with Node 18 or lat
 
 ## Engines and search time
 
-Use the **Engine** dropdown to switch between Stockfish and Lozza. With a hint visible, switching runs the new engine on the same position. Chrome remembers your choice across refreshes when browser storage is available.
+Use **Position → Engine** to choose **Stockfish 18**, **Adaptive Stockfish**, or **Lozza 11**. With a hint visible, switching runs the selected engine on the same position. Chrome remembers your choice across refreshes when browser storage is available.
 
-Both engines get a **350 ms search budget**. **Search time** shows the actual elapsed time from submitting the position to receiving a move. Board detection and engine startup happen before that measurement. A forced move can return early, and a faster CPU can explore more positions within the same budget. Revealing a move after a piece hint reuses that search.
+**Adaptive Stockfish** reads the two ratings from the game headers or the player cards beside the board. The panel shows your rating, your opponent’s rating, and the strength target sent to Stockfish. For example, if you’re rated 1450 and your opponent is rated 1700, the target is 1700. In a replay where your side is unknown, the panel labels the players White and Black and uses the rating of the opponent of the side to move.
+
+The bundled Stockfish accepts Elo targets from **1320 to 3190**. A rating outside that range uses the closest supported value. If your opponent’s rating is unavailable, the panel shows **Engine target 1500 · default**. Stockfish’s Elo scale is approximate and can differ from Chess.com ratings. Game review always uses full-strength Stockfish.
+
+All three options get a **350 ms search budget**. **Search time** shows the actual elapsed time from submitting the position to receiving a move. Board detection and engine startup happen before that measurement. A forced move can return early, and a faster CPU can explore more positions within the same budget. Revealing a move after a piece hint reuses that search.
 
 ## If the panel is missing or waiting
 

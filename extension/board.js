@@ -5,6 +5,7 @@
   const coordinate = /^[a-h][1-8]$/;
   let previousBoard, previousGame, previousMatchId, previousPath, lastFen, lastNode, position;
   let gameId = 0;
+  let cachedRatings, nextRatingRead = 0;
   let markers = [];
   let selectedBoard;
   const observedDocuments = new WeakSet();
@@ -95,6 +96,33 @@
     } catch { return false; } // Some Chess.com boards initialize their result after the position.
   }
 
+  function parseRating(value) {
+    const digits = String(value ?? '').trim().match(/^\(?(\d{1,4})\??\)?$/)?.[1];
+    return Number(digits) || null;
+  }
+
+  function readRatings(board) {
+    let headers;
+    try {
+      headers = board.game.getHeaders?.();
+      if (!headers && typeof board.game.getPGN === 'function') {
+        const tags = String(board.game.getPGN()).matchAll(/^\[(WhiteElo|BlackElo)\s+"(\d+)"\]/gm);
+        headers = Object.fromEntries(Array.from(tags, ([, name, value]) => [name, value]));
+      }
+    } catch { /* Player cards can load before the game's headers. */ }
+    const ratings = { w: parseRating(headers?.WhiteElo), b: parseRating(headers?.BlackElo) };
+    const layout = board.closest('#board-layout-main');
+    if (layout && (!ratings.w || !ratings.b) && layout.querySelector(boardSelector) === board) {
+      const bottom = board.classList.contains('flipped') ? 'b' : 'w';
+      for (const [side, row] of [[bottom, 'bottom'], [bottom === 'w' ? 'b' : 'w', 'top']]) {
+        const card = layout.querySelector(`#board-layout-player-${row}`);
+        const score = card?.querySelector('.rating-score-rating, [class*="cc-user-rating-"], .user-tagline-rating');
+        ratings[side] ??= parseRating(score?.textContent);
+      }
+    }
+    return ratings;
+  }
+
   function runningClockSide() {
     const clocks = Array.from(document.querySelectorAll('.clock-component.clock-player-turn'))
       .filter(clock => clock.getClientRects().length);
@@ -158,6 +186,7 @@
       const nodeKey = node ? `${node.line}/${node.move}` : '';
       const changedGame = board !== previousBoard || game !== previousGame || matchId !== previousMatchId || location.pathname !== previousPath;
       if (changedGame) {
+        nextRatingRead = 0;
         previousBoard = board;
         previousGame = game;
         previousMatchId = matchId;
@@ -203,7 +232,15 @@
       if (request.type === 'read-board') {
         const reviewPly = reviewAvailable && node?.line === 0 && Number.isSafeInteger(node.move) && node.move >= 0 ? node.move : null;
         const flipped = board?.classList.contains('flipped') === true;
-        return reply({ type: 'position', fen, position, gameId, ended, autoAvailable, canPlay, clockSide, bot, reviewAvailable, reviewPly, flipped, bounds });
+        let ratings;
+        if (board && request.includeRatings) {
+          if (performance.now() >= nextRatingRead) {
+            cachedRatings = readRatings(board);
+            nextRatingRead = performance.now() + 1000;
+          }
+          ratings = { ...cachedRatings, playerSide: ['w', 'b'].includes(playerSide) ? playerSide : null };
+        }
+        return reply({ type: 'position', fen, position, gameId, ended, autoAvailable, canPlay, clockSide, bot, reviewAvailable, reviewPly, flipped, bounds, ratings });
       }
       if (!fen || gameId !== request.gameId || fen !== request.fen || position !== request.position) return;
       if (request.type === 'coach-mark') {

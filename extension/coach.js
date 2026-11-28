@@ -36,6 +36,35 @@ function setText(id, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+function opponentSide(position) {
+  const side = position.ratings.playerSide ?? position.fen.split(' ')[1];
+  return side === 'w' ? 'b' : 'w';
+}
+
+function targetElo(position) {
+  const rating = position.ratings[opponentSide(position)] ?? engine.elo.fallback;
+  return Math.max(engine.elo.min, Math.min(engine.elo.max, rating));
+}
+
+function renderRatings() {
+  byId('adaptive-ratings').hidden = !engine.elo || !current?.fen;
+  if (byId('adaptive-ratings').hidden) return;
+  const ratings = current.ratings;
+  if (!ratings) {
+    setText('rating-pair', 'Reading game ratings…');
+    setText('engine-target', '');
+    return;
+  }
+  const opponent = opponentSide(current);
+  const unknown = '—';
+  setText('rating-pair', ratings.playerSide
+    ? `You ${ratings[ratings.playerSide] ?? unknown} · Opponent ${ratings[opponent] ?? unknown}`
+    : `White ${ratings.w ?? unknown} · Black ${ratings.b ?? unknown}`);
+  const target = targetElo(current);
+  const reason = !ratings[opponent] ? ' · default' : target !== ratings[opponent] ? ' · engine limit' : '';
+  setText('engine-target', `Engine target ${target}${reason}`);
+}
+
 function renderMoveCountdown() {
   const waiting = moveTimer !== null;
   byId('delay-range').hidden = waiting;
@@ -67,6 +96,7 @@ function render() {
   }
   const running = searching && searching.position === current;
   setText('elapsed', best ? `${Math.round(best.elapsedMs)} ms` : running ? 'Running…' : '—');
+  renderRatings();
   hint.disabled = reveal.disabled = !usable;
   hint.setAttribute('aria-pressed', String(level === 'hint' && usable));
   reveal.setAttribute('aria-pressed', String(level === 'move' && usable));
@@ -145,6 +175,7 @@ function markBoard() {
 
 function search() {
   if (engineFailed || !current?.fen || current.ended || searching || best) return;
+  if (engine.elo && !current.ratings) return;
   if (!current.bot && level === 'hidden' && !(auto.checked && current.canPlay)) return;
   if (!worker) {
     try { worker = new Worker(engine.script); } catch { return failEngine(); }
@@ -154,6 +185,10 @@ function search() {
   }
   if (!ready) return;
   searching = { position: current, started: performance.now() };
+  if (engine.elo) {
+    worker.postMessage('setoption name UCI_LimitStrength value true');
+    worker.postMessage(`setoption name UCI_Elo value ${targetElo(current)}`);
+  }
   worker.postMessage(current.position);
   worker.postMessage(engine.search);
   render();
@@ -175,6 +210,7 @@ function failEngine() {
 
 engineSelect.onchange = () => {
   engine = engines.find(entry => entry.id === engineSelect.value);
+  if (engine.elo && current) current.ratings = undefined;
   try { localStorage.setItem(engineKey, engine.id); } catch { /* Session-only selection. */ }
   resetEngine();
   engineFailed = false;
@@ -269,7 +305,15 @@ window.addEventListener('message', ({ source, origin, data }) => {
   if (current && current.gameId === data.gameId && current.fen === data.fen &&
       current.position === data.position && current.ended === data.ended && current.bot === data.bot &&
       current.autoAvailable === data.autoAvailable) {
-    if (current.canPlay !== data.canPlay || current.clockSide !== data.clockSide || (hadPendingMove && !pendingMove)) {
+    const ratings = data.ratings;
+    const ratingsChanged = engine.elo && ratings && (ratings.w !== current.ratings?.w ||
+      ratings.b !== current.ratings?.b || ratings.playerSide !== current.ratings?.playerSide);
+    if (ratingsChanged) {
+      const oldTarget = current.ratings && targetElo(current);
+      current.ratings = ratings;
+      if (oldTarget !== targetElo(current)) resetEngine();
+    }
+    if (ratingsChanged || current.canPlay !== data.canPlay || current.clockSide !== data.clockSide || (hadPendingMove && !pendingMove)) {
       current.canPlay = data.canPlay;
       current.clockSide = data.clockSide;
       if (!data.canPlay) cancelMoveDelay();
@@ -367,7 +411,7 @@ document.addEventListener('keydown', event => {
 new ResizeObserver(resize).observe(byId('panel-content'));
 function readBoard() {
   if (moveTimer !== null) renderMoveCountdown();
-  parent.postMessage({ type: 'read-board' }, site);
+  parent.postMessage({ type: 'read-board', includeRatings: Boolean(engine.elo) }, site);
   setTimeout(readBoard, current?.fen ? 180 : 800);
 }
 if (/^https:\/\/(?:[a-z0-9-]+\.)*chess\.com$/i.test(site)) readBoard();

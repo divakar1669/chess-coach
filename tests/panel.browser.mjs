@@ -99,6 +99,74 @@ test('panel tracks a replay, preserves keyboard focus and fits short windows', a
   assert.deepEqual(errors, []);
 });
 
+test('Adaptive Stockfish uses the opponent rating for each search', async t => {
+  const browser = await launchBrowser(t);
+  const page = await browser.newPage();
+  const url = 'https://www.chess.com/game/live/123';
+  await page.route(url, route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
+    <main id="board-layout-main">
+      <div id="board-layout-player-top"><span class="rating-score-rating">1700</span></div>
+      <wc-chess-board class="flipped" style="display:block;width:200px;height:200px"></wc-chess-board>
+      <div id="board-layout-player-bottom"><span class="cc-user-rating-white">(1450)</span></div>
+    </main>` }));
+  await page.goto(url);
+  await page.evaluate(fen => {
+    const board = document.querySelector('wc-chess-board');
+    board.game = { getFEN: () => fen, getPlayingAs: () => 'b' };
+  }, chess.history({ verbose: true })[0].after);
+  const panel = await (await page.locator('#bot-board-coach').elementHandle()).contentFrame();
+  await panel.locator('#hint').click();
+  await panel.waitForFunction(() => document.querySelector('#elapsed').textContent.endsWith(' ms'));
+  await panel.evaluate(() => {
+    window.engineCommands = [];
+    const postMessage = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...args) {
+      window.engineCommands.push(args[0]);
+      return postMessage.apply(this, args);
+    };
+  });
+  const select = panel.getByRole('combobox', { name: 'Engine', exact: true });
+  await select.selectOption({ label: 'Adaptive Stockfish' });
+  async function expectSearch(pair, target, suffix = '') {
+    await panel.getByText(pair, { exact: true }).waitFor();
+    await panel.getByText(`Engine target ${target}${suffix}`, { exact: true }).waitFor();
+    await panel.waitForFunction(elo => {
+      const cmds = window.engineCommands;
+      const i = cmds.lastIndexOf('go movetime 350');
+      return cmds[i - 3] === 'setoption name UCI_LimitStrength value true' &&
+        cmds[i - 2] === `setoption name UCI_Elo value ${elo}` && cmds[i - 1].startsWith('position ') &&
+        document.querySelector('#elapsed').textContent.endsWith(' ms');
+    }, target, { timeout: 5000 });
+  }
+  await expectSearch('You 1450 · Opponent 1700', 1700);
+  // Recorded ratings take priority even if the cards show a different value.
+  await page.evaluate(() => {
+    document.querySelector('wc-chess-board').game.getHeaders = () => ({ WhiteElo: '800', BlackElo: '3510' });
+  });
+  await expectSearch('You 3510 · Opponent 800', 1320, ' · engine limit');
+  await page.evaluate(() => { document.querySelector('wc-chess-board').game.getPlayingAs = () => 'w'; });
+  await expectSearch('You 800 · Opponent 3510', 3190, ' · engine limit');
+  await page.evaluate(() => {
+    const game = document.querySelector('wc-chess-board').game;
+    delete game.getHeaders;
+    delete game.getPlayingAs;
+    game.getPGN = () => '[WhiteElo "1800"]\n[BlackElo "1900"]\n\n1. e4 *';
+  });
+  await expectSearch('White 1800 · Black 1900', 1800);
+  await page.evaluate(() => {
+    delete document.querySelector('wc-chess-board').game.getPGN;
+    document.querySelector('#board-layout-player-top').textContent = '';
+    document.querySelector('#board-layout-player-bottom').textContent = '';
+  });
+  await expectSearch('White — · Black —', 1500, ' · default');
+  await panel.evaluate(() => { window.engineCommands.length = 0; });
+  await select.selectOption('stockfish');
+  await panel.waitForFunction(() => window.engineCommands.includes('go movetime 350') &&
+    document.querySelector('#elapsed').textContent.endsWith(' ms'));
+  assert.ok(await panel.locator('#adaptive-ratings').isHidden());
+  assert.ok(await panel.evaluate(() => !window.engineCommands.some(cmd => cmd.includes('UCI_Elo'))));
+});
+
 for (const path of ['/game/123', '/game/live/123', '/play/computer']) {
   test(`Auto-play waits for Black, plays successive turns, and disarms on ${path}`, async t => {
     const browser = await launchBrowser(t);
