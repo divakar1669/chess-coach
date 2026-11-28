@@ -16,7 +16,7 @@ The hints, Auto-play experiment and game review are all part of that learning pr
 
 **Warranty and liability.** The author provides Chess Coach “as is.” To the extent permitted by applicable law, the author disclaims warranties and liability for losses arising from use, misuse, or redistribution of the software. Any rights or liabilities that cannot legally be waived remain in effect.
 
-**[Download Chess Coach 1.8.0](Chess-Coach-1.8.0.zip?raw=true)** · [Watch hints and Adaptive Stockfish](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
+**[Download Chess Coach 1.8.0](previous-versions/Chess-Coach-1.8.0.zip?raw=true)** · [Previous versions](#previous-versions) · [Watch hints and Adaptive Stockfish](#watch-a-hint) · [Watch bot practice](#bot-practice) · [Install and try a hint](#install-and-try-your-first-hint) · [Review a finished game](#review-a-finished-game)
 
 ## Will it run on my computer?
 
@@ -137,7 +137,7 @@ Run `node --test tests/review.test.mjs` for the grading and timeline checks. To 
 To package a committed version locally, run this command from the repository root. The resulting ZIP contains the extension with `manifest.json` at the top level. Extract it into a new folder and follow the installation steps above to check the package.
 
 ```sh
-git archive --format=zip --output=chess-coach-extension.zip HEAD:extension
+git archive --format=zip --output=previous-versions/chess-coach-extension.zip HEAD:extension
 ```
 
 To publish the repository yourself, create an empty repository on your Git host. When you’re ready, replace `YOUR_REMOTE_URL` with its URL and run these commands from the project root.
@@ -146,6 +146,16 @@ To publish the repository yourself, create an empty repository on your Git host.
 git remote add origin YOUR_REMOTE_URL
 git push -u origin main
 ```
+
+## Previous versions
+
+Choose a ZIP below and follow the [installation steps](#install-and-try-your-first-hint). Releases 1.1.0 through 1.4.0 use the original Board Coach name.
+
+| Release | Downloads, newest first |
+| --- | --- |
+| Current | [1.8.0](previous-versions/Chess-Coach-1.8.0.zip?raw=true) |
+| 1.7 | [1.7.8](previous-versions/Chess-Coach-1.7.8.zip?raw=true) · [1.7.7](previous-versions/Chess-Coach-1.7.7.zip?raw=true) · [1.7.6](previous-versions/Chess-Coach-1.7.6.zip?raw=true) · [1.7.5](previous-versions/Chess-Coach-1.7.5.zip?raw=true) · [1.7.4](previous-versions/Chess-Coach-1.7.4.zip?raw=true) · [1.7.3](previous-versions/Chess-Coach-1.7.3.zip?raw=true) · [1.7.2](previous-versions/Chess-Coach-1.7.2.zip?raw=true) · [1.7.1](previous-versions/Chess-Coach-1.7.1.zip?raw=true) · [1.7.0](previous-versions/Chess-Coach-1.7.0.zip?raw=true) |
+| 1.1–1.6 | [1.6.0](previous-versions/Chess-Coach-1.6.0.zip?raw=true) · [1.5.0](previous-versions/Chess-Coach-1.5.0.zip?raw=true) · [1.4.0](previous-versions/Board-Coach-1.4.0.zip?raw=true) · [1.3.0](previous-versions/Board-Coach-1.3.0.zip?raw=true) · [1.2.0](previous-versions/Board-Coach-1.2.0.zip?raw=true) · [1.1.0](previous-versions/Board-Coach-1.1.0.zip?raw=true) |
 
 ## To-do list
 
